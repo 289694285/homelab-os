@@ -464,7 +464,11 @@ export function normalizeClients(
     const mdnsDisplay = mdnsName && !technicalMdns ? mdnsName : "";
     const displayName =
       alias ||
-      (hostname && hostname !== ip ? hostname : mdnsDisplay || inferred.smartName || ip || model || mac);
+      (mac === "94:F8:27:64:7D:25"
+        ? tr("小米中枢网关")
+        : hostname && hostname !== ip
+          ? hostname
+          : mdnsDisplay || inferred.smartName || ip || model || mac);
 
     const band: AccessBand | undefined =
       c.band === "wired" || c.band === "5g" || c.band === "2.4g" || c.band === "iot" || c.band === "vpn"

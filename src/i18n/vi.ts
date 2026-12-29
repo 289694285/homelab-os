@@ -2536,6 +2536,7 @@ export const VI: Record<string, string> = {
   "扫地机器人": "Robot hút bụi",
   "电水壶": "Ấm điện",
   "电饭煲": "Nồi cơm điện",
+  "智能通断器": "Cầu dao thông minh",
   "净水器": "Máy lọc nước",
   "油烟机": "Máy hút mùi",
   "晾衣机": "Giàn phơi thông minh",

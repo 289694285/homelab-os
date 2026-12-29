@@ -2638,6 +2638,7 @@ export const EN: Record<string, string> = {
   "扫地机器人": "Robot vacuum",
   "电水壶": "Electric kettle",
   "电饭煲": "Rice cooker",
+  "智能通断器": "Smart circuit breaker",
   "净水器": "Water purifier",
   "油烟机": "Range hood",
   "晾衣机": "Clothes airer",

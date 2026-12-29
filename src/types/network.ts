@@ -137,6 +137,7 @@ export type DeviceKind =
   | "xiaomi-central-hub"
   | "aqara-hub"
   | "rice-cooker"
+  | "circuit-breaker"
   | "electric-blanket"
   | "mosquito-liquid"
   | "phone"

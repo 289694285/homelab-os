@@ -339,20 +339,36 @@ export function HardwareGlyph({
         );
 
       case "iphone":
-        // iPhone Pro: titanium frame + Dynamic Island + deep blue-violet OLED
+        // iPhone (white): back with single camera + black Apple mark; white bezel front with colorful wallpaper and Home button.
         return (
-          <svg viewBox="0 0 36 48" className="h-10 w-8 drop-shadow-[0_3px_5px_rgba(15,23,42,0.18)]">
+          <svg viewBox="0 0 52 48" className="h-10 w-11 drop-shadow-[0_3px_5px_rgba(15,23,42,0.16)]">
             <defs>
-              <linearGradient id="hgIphoneScr" x1="0" y1="0" x2="0.6" y2="1">
-                <stop offset="0%" stopColor="#0f172a" />
-                <stop offset="48%" stopColor="#1e3a8a" />
-                <stop offset="100%" stopColor="#38bdf8" />
+              <linearGradient id="hgIphoneScr" x1="0.1" y1="0" x2="0.9" y2="1">
+                <stop offset="0%" stopColor="#f472b6" />
+                <stop offset="38%" stopColor="#c084fc" />
+                <stop offset="70%" stopColor="#22d3ee" />
+                <stop offset="100%" stopColor="#2563eb" />
               </linearGradient>
             </defs>
-            <rect x="6.5" y="4.5" width="23" height="39" rx="5" fill="#1e293b" stroke="#94a3b8" strokeWidth="1" />
-            <rect x="8.5" y="6.8" width="19" height="34.4" rx="3.4" fill="url(#hgIphoneScr)" />
-            <rect x="14" y="8.4" width="8" height="2.2" rx="1.1" fill="#020617" />
-            <rect x="14.5" y="38.5" width="7" height="1" rx="0.5" fill="#ffffff" opacity="0.55" />
+            {/* white back */}
+            <rect x="4" y="5" width="21" height="38" rx="5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
+            <circle cx="10.8" cy="11.2" r="3.5" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="0.7" />
+            <circle cx="10.8" cy="11.2" r="2.3" fill="#1e293b" />
+            <circle cx="10.8" cy="11.2" r="0.9" fill="#0f172a" />
+            <circle cx="10" cy="10.4" r="0.4" fill="#93c5fd" opacity="0.85" />
+            <circle cx="16.2" cy="11.2" r="0.9" fill="#fde68a" stroke="#cbd5e1" strokeWidth="0.4" />
+            <path
+              d="M15.2 22.7c-.7 0-1.2.4-1.3 1-.2-.1-.4-.1-.6 0-.9.5-1.4 1.7-1 2.7.3.9.8 1.6 1.4 1.6.3 0 .5-.2 1-.2s.6.2 1 .2c.6 0 1.1-.7 1.4-1.6.4-1-.1-2.2-1-2.7-.2-.1-.4-.1-.6 0-.1-.6-.6-1-1.3-1Zm-1.1 1.5c.3-.3.8-.3 1.1 0 .2.2.2.5 0 .7-.2.2-.6.3-.8.2-.2 0-.4-.1-.5-.3-.1-.2 0-.4.2-.6Z"
+              fill="#1e293b"
+            />
+            <rect x="11.2" y="35.2" width="6.8" height="0.9" rx="0.45" fill="#94a3b8" opacity="0.8" />
+            {/* white bezel front */}
+            <rect x="23.5" y="4.5" width="24" height="39" rx="5.6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
+            <rect x="25.4" y="7.4" width="20.2" height="31.8" rx="1.1" fill="url(#hgIphoneScr)" />
+            <path d="M25.4 29c4.5-3.5 8 2.5 12.5-1.5 3-2.6 5.3-1.4 7.7.6v10.1H25.4Z" fill="#0f172a" opacity="0.55" />
+            <circle cx="35.5" cy="6.5" r="0.55" fill="#64748b" />
+            <rect x="32" y="6" width="7" height="1" rx="0.5" fill="#cbd5e1" />
+            <circle cx="35.5" cy="41.5" r="2.1" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
           </svg>
         );
 
@@ -374,38 +390,41 @@ export function HardwareGlyph({
         );
 
       case "homepod":
-        // Apple HomePod mini: round acoustic-mesh body with a glowing Siri waveform on top.
+        // Apple HomePod mini: top-down black woven mesh sphere + colorful glowing touch pad with - / +.
         return (
-          <svg viewBox="0 0 44 48" className="h-10 w-9 drop-shadow-[0_3px_5px_rgba(15,23,42,0.2)]" aria-label={tr("Apple HomePod")}>
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_3px_5px_rgba(15,23,42,0.24)]" aria-label={tr("Apple HomePod")}>
             <defs>
-              <linearGradient id="hgHomePodBody" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#3b4759" />
-                <stop offset="55%" stopColor="#1e293b" />
-                <stop offset="100%" stopColor="#0f172a" />
-              </linearGradient>
-              <linearGradient id="hgHomePodWave" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#38bdf8" />
-                <stop offset="55%" stopColor="#a78bfa" />
-                <stop offset="100%" stopColor="#f472b6" />
+              <radialGradient id="hgHomePodBody" cx="38%" cy="32%" r="72%">
+                <stop offset="0%" stopColor="#475060" />
+                <stop offset="55%" stopColor="#242934" />
+                <stop offset="100%" stopColor="#0e1117" />
+              </radialGradient>
+              <pattern id="hgHomePodWeaveA" width="2.5" height="2.5" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+                <path d="M0 0v2.5M0 0h2.5" fill="none" stroke="#8b95a5" strokeOpacity="0.28" strokeWidth="0.5" />
+              </pattern>
+              <pattern id="hgHomePodWeaveB" width="2.5" height="2.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+                <path d="M0 0v2.5M0 0h2.5" fill="none" stroke="#05070b" strokeOpacity="0.35" strokeWidth="0.5" />
+              </pattern>
+              <clipPath id="hgHomePodClip">
+                <circle cx="24" cy="24" r="18.5" />
+              </clipPath>
+              <linearGradient id="hgHomePodGlow" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#2dd4bf" />
+                <stop offset="45%" stopColor="#38bdf8" />
+                <stop offset="100%" stopColor="#c026d3" />
               </linearGradient>
             </defs>
-            <path
-              d="M22 5.5c9.4 0 14.5 6.5 14.5 17 0 11.6-4.3 19.5-14.5 19.5S7.5 34.1 7.5 22.5c0-10.5 5.1-17 14.5-17Z"
-              fill="url(#hgHomePodBody)"
-              stroke="#475569"
-              strokeWidth="0.9"
-            />
-            {[15.5, 19.5, 23.5, 27.5, 31.5, 35.5].map((y) => (
-              <path key={y} d={`M11.6 ${y}h20.8`} stroke="#64748b" strokeOpacity="0.45" strokeWidth="0.9" />
-            ))}
-            <ellipse cx="22" cy="10.6" rx="7.8" ry="2.9" fill="#0b1220" stroke="#475569" strokeWidth="0.8" />
-            <path
-              d="M15.8 10.8c1.6-1.9 3.2-1.9 4.8 0s3.2 1.9 4.8 0 2.4-1.5 3.6-.5"
-              fill="none"
-              stroke="url(#hgHomePodWave)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
+            <circle cx="24" cy="24" r="18.5" fill="url(#hgHomePodBody)" stroke="#0b0e13" strokeWidth="0.8" />
+            <g clipPath="url(#hgHomePodClip)">
+              <circle cx="24" cy="24" r="18.5" fill="url(#hgHomePodWeaveA)" />
+              <circle cx="24" cy="24" r="18.5" fill="url(#hgHomePodWeaveB)" />
+            </g>
+            <circle cx="24" cy="24" r="11.2" fill="url(#hgHomePodGlow)" stroke="#0b0e13" strokeWidth="0.9" />
+            <ellipse cx="19.2" cy="28.5" rx="6.5" ry="5.5" fill="#d946ef" opacity="0.48" />
+            <ellipse cx="25" cy="18.2" rx="6.5" ry="4.2" fill="#2dd4bf" opacity="0.45" />
+            <circle cx="23.5" cy="22" r="6" fill="#f8fafc" opacity="0.58" />
+            <path d="M16.2 24h2.4" stroke="#334155" strokeWidth="0.9" strokeLinecap="round" />
+            <path d="M29.4 22.8v2.4M28.2 24h2.4" stroke="#334155" strokeWidth="0.9" strokeLinecap="round" />
           </svg>
         );
 
@@ -1127,34 +1146,43 @@ export function HardwareGlyph({
         );
 
       case "xiaomi-central-hub":
-        // Xiaomi Central Hub: white rounded cube with a top status halo and orange MI badge.
+        // Xiaomi Central Hub: matte-black rounded square box with a tiny "Xiaomi" mark on top.
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]" aria-label={tr("小米中枢网关")}>
-            <path d="M18 9.2a9 9 0 0 1 12 0" fill="none" stroke="#0ea5e9" strokeWidth="1.3" strokeLinecap="round" opacity="0.75" />
-            <ellipse cx="24" cy="12" rx="10.5" ry="3.2" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="1.3" />
-            <rect x="10" y="13.5" width="28" height="25.5" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
-            <rect x="18.5" y="19" width="11" height="11" rx="3" fill="#ff6900" />
-            <path
-              d="M21 25.5v-3.2a1.6 1.6 0 0 1 3.2 0v3.2M24.2 22.3a1.6 1.6 0 0 1 3.2 0v3.2"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <circle cx="26.9" cy="20.7" r="0.8" fill="#ffffff" />
-            <circle cx="24" cy="34" r="1.3" fill="#38bdf8" />
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.28)]" aria-label={tr("小米中枢网关")}>
+            <ellipse cx="24" cy="38.2" rx="12.5" ry="1.6" fill="#0f172a" opacity="0.16" />
+            <rect x="8.5" y="12" width="31" height="25" rx="7.5" fill="#23252a" stroke="#111318" strokeWidth="1.1" />
+            <path d="M16 12h16a7.5 7.5 0 0 1 7.5 7.5v1.2c-3 1.4-8 2.2-15.5 2.2S9 22.1 8.5 20.7v-1.2A7.5 7.5 0 0 1 16 12Z" fill="#3a3d44" />
+            <path d="M12.5 21.4c3.5 1.2 7.5 1.7 11.5 1.7s8-.5 11.5-1.7" fill="none" stroke="#4b4f57" strokeWidth="0.8" opacity="0.8" />
+            <text x="24" y="19.6" textAnchor="middle" fill="#b6bbc4" fontSize="3.6" fontWeight="600" letterSpacing="0.35" fontFamily="sans-serif">
+              Xiaomi
+            </text>
           </svg>
         );
 
       case "aqara-hub":
-        // Aqara Hub M1S: white rounded cube with the green Aqara mark and status LED.
+        // Aqara Hub M1S: white circular speaker grille with concentric perforations and a center dot.
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(16,185,129,0.16)]" aria-label={tr("Aqara 智能网关")}>
-            <rect x="9" y="9" width="30" height="30" rx="7.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
-            <path d="M24 14.5 17.4 29.4h3.3l1.5-3.4h3.6l1.5 3.4h3.3Z" fill="#10b981" />
-            <path d="M23.1 23.4h1.8l-.9-2.2Z" fill="#f8fafc" />
-            <circle cx="24" cy="33.6" r="1.25" fill="#10b981" />
-            <circle cx="24" cy="33.6" r="2.5" fill="none" stroke="#10b981" strokeWidth="0.7" opacity="0.35" />
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.14)]" aria-label={tr("Aqara 智能网关")}>
+            <circle cx="24" cy="24" r="17.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <circle cx="24" cy="24" r="14.6" fill="#f1f5f9" stroke="#e2e8f0" strokeWidth="0.7" />
+            {Array.from({ length: 6 }, (_, ring) => {
+              const radius = 4.2 + ring * 1.75;
+              const dots = Math.max(8, Math.round((2 * Math.PI * radius) / 2.05));
+              return Array.from({ length: dots }, (_, i) => {
+                const angle = (i / dots) * Math.PI * 2 + ring * 0.28;
+                return (
+                  <circle
+                    key={`${ring}-${i}`}
+                    cx={24 + radius * Math.cos(angle)}
+                    cy={24 + radius * Math.sin(angle)}
+                    r="0.62"
+                    fill="#b8c0cc"
+                  />
+                );
+              });
+            })}
+            <circle cx="24" cy="24" r="2.7" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="0.8" />
+            <circle cx="24" cy="24" r="0.95" fill="#f8fafc" />
           </svg>
         );
 
@@ -1187,56 +1215,131 @@ export function HardwareGlyph({
         );
 
       case "smart-meter":
+        // Smart meter: dark-outline white enclosure, six blue digit cells, blue lightning badge and three plugs.
         return (
           <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.12)]" aria-label={tr("智能电表")}>
-            <rect x="10" y="5" width="28" height="38" rx="4.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
-            <rect x="14" y="10" width="20" height="13" rx="2" fill="#1e293b" />
-            <rect x="16.5" y="13" width="3.6" height="7.2" rx="1" fill="#38bdf8" />
-            <rect x="21.5" y="13" width="2.2" height="7.2" rx="0.9" fill="#38bdf8" opacity="0.9" />
-            <rect x="25" y="13" width="3.6" height="7.2" rx="1" fill="#38bdf8" />
-            <circle cx="30.8" cy="18.2" r="0.9" fill="#7dd3fc" />
-            <circle cx="17" cy="28.5" r="2.2" fill="#f97316" />
-            <circle cx="24" cy="28.5" r="2.2" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="0.8" />
-            <path d="M15 34h18M15 38h18" stroke="#94a3b8" strokeWidth="1.6" strokeLinecap="round" />
+            <rect x="7" y="5.5" width="34" height="28" rx="5" fill="#ffffff" stroke="#334155" strokeWidth="1.7" />
+            {[9.2, 14.4, 19.6, 24.8, 30, 35.2].map((x) => (
+              <rect key={x} x={x} y="10.3" width="3.6" height="8.8" rx="0.7" fill="none" stroke="#0ea5e9" strokeWidth="1.4" />
+            ))}
+            <path d="M7.5 23.2h33" stroke="#334155" strokeWidth="1.5" />
+            <circle cx="24" cy="28.8" r="4" fill="none" stroke="#0ea5e9" strokeWidth="1.4" />
+            <path d="M24.7 26.2 22.2 29.4h1.9l-.6 2.7 2.4-3.3h-1.9Z" fill="#0ea5e9" />
+            <path d="M11.5 34v2.4a1.4 1.4 0 0 0 1.4 1.4h22.2a1.4 1.4 0 0 0 1.4-1.4V34" fill="none" stroke="#334155" strokeWidth="1.5" strokeLinejoin="round" />
+            <path
+              d="M15 37.8v3.2a1.5 1.5 0 0 0 3 0v-3.2M22.5 37.8v3.2a1.5 1.5 0 0 0 3 0v-3.2M30 37.8v3.2a1.5 1.5 0 0 0 3 0v-3.2"
+              fill="none"
+              stroke="#334155"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
           </svg>
         );
 
       case "rice-cooker":
+        // Mijia Smart Rice Cooker: minimalist all-white rounded cube, lid seam and small front touch panel.
         return (
           <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.12)]" aria-label={tr("智能电饭煲")}>
-            <path d="M13 20h22l-2.2 17.5a3 3 0 0 1-3 2.5H18.2a3 3 0 0 1-3-2.5Z" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
-            <rect x="10.5" y="17" width="27" height="5.5" rx="2.75" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="1.1" />
-            <rect x="19" y="12.5" width="10" height="4.5" rx="2" fill="#cbd5e1" />
-            <circle cx="24" cy="8.5" r="2.2" fill="#94a3b8" />
-            <rect x="16" y="25" width="9" height="5.5" rx="1.5" fill="#1e293b" />
-            <rect x="17.6" y="26.8" width="5.8" height="1.3" rx="0.5" fill="#38bdf8" />
-            <circle cx="31.5" cy="27.8" r="1.4" fill="#f97316" />
-            <path d="M18 38.5h12" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
+            <defs>
+              <linearGradient id="hgRiceBody" x1="0" y1="0" x2="0.85" y2="1">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="60%" stopColor="#f8fafc" />
+                <stop offset="100%" stopColor="#e9eef4" />
+              </linearGradient>
+              <linearGradient id="hgRiceLid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="100%" stopColor="#f1f5f9" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M12.5 16.5c0-3 2.6-5.2 5.6-5.2h11.8c3 0 5.6 2.2 5.6 5.2v19.8c0 2.8-1.7 4.7-4.3 4.7H16.8c-2.6 0-4.3-1.9-4.3-4.7Z"
+              fill="url(#hgRiceBody)"
+              stroke="#d6dee8"
+              strokeWidth="1.1"
+            />
+            <path
+              d="M12.5 16.2c0-3 2.6-5.2 5.6-5.2h11.8c3 0 5.6 2.2 5.6 5.2v4.6H12.5Z"
+              fill="url(#hgRiceLid)"
+              stroke="#d6dee8"
+              strokeWidth="1"
+            />
+            <path d="M12.8 20.9h22.4" stroke="#cbd5e1" strokeWidth="1.1" />
+            <path d="M16.8 12.6h14.4" stroke="#e2e8f0" strokeWidth="0.9" strokeLinecap="round" />
+            <path d="M22.4 14.3h3.2" stroke="#cbd5e1" strokeWidth="1.1" strokeLinecap="round" />
+            <rect x="19.5" y="26.5" width="9" height="5.6" rx="2" fill="#f8fafc" stroke="#d8e0ea" strokeWidth="0.9" />
+            <circle cx="22" cy="29.3" r="0.9" fill="#cbd5e1" />
+            <circle cx="24" cy="29.3" r="0.9" fill="#94a3b8" />
+            <circle cx="26" cy="29.3" r="0.9" fill="#cbd5e1" />
+            <path d="M17.5 38.5h13" stroke="#e2e8f0" strokeWidth="1.2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case "circuit-breaker":
+        // Mijia Smart Circuit Breaker: slim white enclosure, black reset button, green LED and L/N terminals.
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.12)]" aria-label={tr("智能通断器")}>
+            <defs>
+              <linearGradient id="hgBreakerBody" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="65%" stopColor="#f8fafc" />
+                <stop offset="100%" stopColor="#e9eef4" />
+              </linearGradient>
+            </defs>
+            <path d="M21.5 6.2a2.5 2.5 0 0 1 5 0" fill="none" stroke="#cbd5e1" strokeWidth="1.2" />
+            <rect x="13" y="6" width="22" height="36.5" rx="2.4" fill="url(#hgBreakerBody)" stroke="#d6dee8" strokeWidth="1.1" />
+            <path d="M14.2 8.2h19.6" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+            <circle cx="30" cy="18.2" r="2.3" fill="#1e293b" />
+            <circle cx="30" cy="18.2" r="1" fill="#334155" />
+            <circle cx="30" cy="25" r="2.5" fill="#dcfce7" />
+            <circle cx="30" cy="25" r="1.5" fill="#22c55e" />
+            <path d="M13 32.2h22" stroke="#d8e0ea" strokeWidth="1" />
+            <path d="M17.5 34.6l1.5 1.6 1.5-1.6M27.5 34.6l1.5 1.6 1.5-1.6" fill="none" stroke="#cbd5e1" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
+            {[18.5, 23, 29, 33.5].map((cx) => (
+              <g key={cx}>
+                <circle cx={cx} cy="38" r="2" fill="#334155" stroke="#64748b" strokeWidth="0.5" />
+                <path d={`M${cx - 1.1} 38h2.2`} stroke="#cbd5e1" strokeWidth="0.7" strokeLinecap="round" />
+              </g>
+            ))}
+            <path d="M21 42.5v2.2M27 42.5v2.2" stroke="#cbd5e1" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
         );
 
       case "electric-blanket":
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(249,115,22,0.16)]" aria-label={tr("智能电热毯")}>
-            <path d="M9 28c5.5 0 5.5-3 11-3s5.5 3 11 3 5.5-3 9-3v10c-3.5 0-3.5 3-9 3s-5.5-3-11-3-5.5 3-11 3Z" fill="#fed7aa" stroke="#f97316" strokeWidth="1.2" strokeLinejoin="round" />
-            <path d="M9 23c5.5 0 5.5-3 11-3s5.5 3 11 3 5.5-3 9-3v8c-3.5 0-3.5 3-9 3s-5.5-3-11-3-5.5 3-11 3Z" fill="#fff7ed" stroke="#fb923c" strokeWidth="1.1" strokeLinejoin="round" />
-            <path d="M16 14c-2-2.2 2-3.8 0-6M24 12c-2-2.2 2-3.8 0-6M32 14c-2-2.2 2-3.8 0-6" fill="none" stroke="#f97316" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.12)]" aria-label={tr("智能电热毯")}>
+            <defs>
+              <pattern id="hgBlanketQuilt" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <path d="M0 0v6M0 0h6" fill="none" stroke="#e2e8f0" strokeWidth="0.8" />
+              </pattern>
+              <clipPath id="hgBlanketClip">
+                <path d="M22 9h13a4 4 0 0 1 4 4v25H22Z" />
+              </clipPath>
+            </defs>
+            <line x1="11.5" y1="8" x2="11.5" y2="40" stroke="#cbd5e1" strokeWidth="1" />
+            <circle cx="11.5" cy="14" r="4" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.1" />
+            <circle cx="11.5" cy="14" r="1.5" fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+            <path d="M22 9h13a4 4 0 0 1 4 4v25H22Z" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.1" />
+            <g clipPath="url(#hgBlanketClip)">
+              <path d="M22 9h13a4 4 0 0 1 4 4v25H22Z" fill="url(#hgBlanketQuilt)" />
+            </g>
+            <circle cx="18" cy="29" r="5.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.1" />
+            <circle cx="18" cy="29" r="1.7" fill="#e2e8f0" />
           </svg>
         );
 
       case "mosquito-liquid":
-        // Mijia Smart Electric Mosquito Repellent Liquid (米家智能电热蚊香液)
+        // Mijia Smart Electric Mosquito Repellent Liquid: horizontal white heater + clear amber bottle.
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(20,184,166,0.18)]" aria-label={tr("电热蚊香液")}>
-            <rect x="21" y="5.5" width="6" height="8" rx="1.2" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
-            <rect x="18.8" y="11.5" width="10.4" height="3.4" rx="1.4" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="0.9" />
-            <rect x="16.5" y="14.5" width="15" height="18.5" rx="4.5" fill="#f0fdfa" stroke="#14b8a6" strokeWidth="1.2" />
-            <path d="M17 24h14v4.5a4.2 4.2 0 0 1-4.2 4.2h-5.6A4.2 4.2 0 0 1 17 28.5Z" fill="#5eead4" />
-            <path d="M19.5 20.5h9" stroke="#99f6e4" strokeWidth="1.2" strokeLinecap="round" />
-            <rect x="12.5" y="31" width="23" height="9.5" rx="3.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
-            <path d="M25.5 34.2h6.5M25.5 37.4h6.5" stroke="#cbd5e1" strokeWidth="1.4" strokeLinecap="round" />
-            <circle cx="18.4" cy="35.8" r="1.7" fill="#f97316" />
-            <path d="M34.5 9.5c-1.6-1.7 1.6-2.8 0-4.5M38.5 14.5c-1.6-1.7 1.6-2.8 0-4.5M11 9.5c-1.6-1.7 1.6-2.8 0-4.5" fill="none" stroke="#14b8a6" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.14)]" aria-label={tr("电热蚊香液")}>
+            <rect x="8" y="9" width="28" height="18" rx="9" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.1" />
+            <path d="M28 9h-2a9 9 0 0 1 0 18h2a8 8 0 0 0 0-18Z" fill="#e2e8f0" opacity="0.6" />
+            <ellipse cx="13.8" cy="18" rx="4.6" ry="6.4" fill="#1e293b" stroke="#94a3b8" strokeWidth="0.9" />
+            <ellipse cx="13.3" cy="18" rx="2.9" ry="4.5" fill="#0f172a" />
+            <circle cx="32.5" cy="18" r="1" fill="#cbd5e1" />
+            <rect x="22.4" y="24" width="1.4" height="9" fill="#d6d3d1" />
+            <rect x="17" y="26.5" width="12" height="14.5" rx="3.2" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1" />
+            <path d="M18.2 31.2h9.6v6.6a1.9 1.9 0 0 1-1.9 1.9h-5.8a1.9 1.9 0 0 1-1.9-1.9Z" fill="#f59e0b" opacity="0.55" />
+            <path d="M19.4 28.5v9.8" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
           </svg>
         );
 
@@ -1252,20 +1355,13 @@ export function HardwareGlyph({
         );
 
       case "electronic-fence":
-        // Electronic geofence / perimeter alarm unit: fenced posts with radio waves.
+        // Electronic geofence: location pin on a soft rounded tile with a small center dot.
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]" aria-label={tr("电子围栏")}>
-            <rect x="9" y="10" width="30" height="28" rx="5" fill="#f0f9ff" stroke="#7dd3fc" strokeWidth="1.2" />
-            <path d="M14 17v15M24 17v15M34 17v15" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
-            <path d="M14 21h20M14 27h20M14 33h20" stroke="#cbd5e1" strokeWidth="1.4" strokeLinecap="round" />
-            <circle cx="14" cy="17" r="1.8" fill="#38bdf8" />
-            <circle cx="24" cy="17" r="1.8" fill="#38bdf8" />
-            <circle cx="34" cy="17" r="1.8" fill="#38bdf8" />
-            <path d="M19 13.5a7.5 7.5 0 0 1 10 0M21 11.3a4.5 4.5 0 0 1 6 0" fill="none" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" />
-            <circle cx="24" cy="24" r="4.2" fill="#e0f2fe" stroke="#0ea5e9" strokeWidth="1.5" />
-            <circle cx="24" cy="24" r="1.7" fill="#0ea5e9" />
-            <path d="M24 13v5" stroke="#0ea5e9" strokeWidth="1.4" strokeLinecap="round" />
-            <path d="M24 29v6" stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="1.8 1.8" strokeLinecap="round" />
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.1)]" aria-label={tr("电子围栏")}>
+            <rect x="7" y="7" width="34" height="34" rx="9" fill="#f8fafc" stroke="#e2e8f0" strokeWidth="1" />
+            <path d="M24 13a6.4 6.4 0 0 0-6.4 6.4c0 4.8 6.4 11.4 6.4 11.4s6.4-6.6 6.4-11.4A6.4 6.4 0 0 0 24 13Z" fill="#94a3b8" />
+            <circle cx="24" cy="19.4" r="2.5" fill="#f8fafc" />
+            <circle cx="24" cy="34.6" r="0.85" fill="#94a3b8" />
           </svg>
         );
 

@@ -1,0 +1,15 @@
+#!/bin/sh
+for svc in homelab-agent homelab-guardian homelab-cgroup homelab-bootstrap; do
+  if [ -x "/etc/init.d/$svc" ]; then
+    /etc/init.d/$svc stop >/dev/null 2>&1 || true
+    /etc/init.d/$svc disable >/dev/null 2>&1 || true
+  fi
+done
+rm -f /etc/nginx/conf.d/homelab.conf /etc/nginx/conf.d/homelab-console.locations 2>/dev/null || true
+NGINX_CONF=/etc/nginx/uci.conf
+[ -f "$NGINX_CONF" ] || NGINX_CONF=/etc/nginx/nginx.conf
+if [ -f "$NGINX_CONF" ] && command -v nginx >/dev/null 2>&1; then
+  nginx -t -c "$NGINX_CONF" >/dev/null 2>&1 && /etc/init.d/nginx reload >/dev/null 2>&1 || true
+fi
+# 保留 /overlay/apps/hl-home 中的账号、站点与历史数据；卸载不删除用户数据。
+exit 0

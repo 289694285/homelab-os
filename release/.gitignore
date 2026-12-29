@@ -1,0 +1,8 @@
+# build output / local secrets (never commit)
+.stage/
+.build-tmp/
+*.apk
+*.rsa
+*.pem
+_tok_cache.json
+__pycache__/

@@ -1,0 +1,66 @@
+#!/bin/sh
+# HomeLab OS post-install (OpenWrt apk)
+# Generates local-only credentials and config; the package itself carries no account/password/site data.
+DATA_DIR=/overlay/apps/hl-home
+AGENT=/usr/local/bin/homelab-agent
+TPL=/usr/share/homelab-os/nginx
+say() { echo "[homelab-os] $*"; }
+
+mkdir -p "$DATA_DIR"
+chmod 700 "$DATA_DIR" 2>/dev/null || true
+
+if [ ! -f "$DATA_DIR/auth.json" ] && [ -x "$AGENT" ]; then
+  # 初始管理员密码固定为 password（首次启动后由 /etc/init.d/homelab-bootstrap 重新确保）
+  NEWPASS='password'
+  if printf '%s\n' "$NEWPASS" | "$AGENT" --init-auth --out "$DATA_DIR/auth.json" >/dev/null 2>&1; then
+    ( umask 077; printf '%s\n' "$NEWPASS" > "$DATA_DIR/initial-password.txt" )
+    chmod 600 "$DATA_DIR/initial-password.txt" 2>/dev/null || true
+    say "已生成本机管理员初始密码：$NEWPASS（$DATA_DIR/initial-password.txt，仅 root 可读；首次登录后请修改并删除该文件）"
+  else
+    say "未能自动生成 auth.json，请手动执行: printf 'password\n' | $AGENT --init-auth --out $DATA_DIR/auth.json"
+  fi
+fi
+
+PROXY_SECRET=$(sed -n 's/.*"proxySecretHex"[[:space:]]*:[[:space:]]*"\([0-9A-Fa-f]*\)".*/\1/p' "$DATA_DIR/auth.json" 2>/dev/null | head -n 1)
+
+# 幂等迁移：补齐 GitHub 线路健康探测的备用代理组，仅命中旧的两组配置
+SITE="$DATA_DIR/site.json"
+if [ -f "$SITE" ]; then
+  sed -i 's/"proxyGroups"[[:space:]]*:[[:space:]]*\[[[:space:]]*"Github"[[:space:]]*,[[:space:]]*"国外"[[:space:]]*\]/"proxyGroups": ["Github", "国外", "新加坡-自动", "台湾-自动"]/' "$SITE" 2>/dev/null || true
+fi
+
+render_conf() {
+  [ -f "$2" ] && return 0
+  [ -f "$1" ] && [ -n "$PROXY_SECRET" ] || return 0
+  sed "s/__HL_PROXY_SECRET__/$PROXY_SECRET/g" "$1" > "$2.tmp" && mv "$2.tmp" "$2"
+  chmod 644 "$2" 2>/dev/null || true
+  return 0
+}
+
+if [ -d /etc/nginx/conf.d ]; then
+  render_conf "$TPL/homelab-console.locations.tpl" /etc/nginx/conf.d/homelab-console.locations
+  if [ -f /etc/nginx/conf.d/homelab.lan.crt ] && [ -f /etc/nginx/conf.d/homelab.lan.key ]; then
+    render_conf "$TPL/homelab.conf.tpl" /etc/nginx/conf.d/homelab.conf
+  else
+    say "未检测到 /etc/nginx/conf.d/homelab.lan.crt 与 .key，跳过 443 HTTPS 站点配置；80 端口的 HomeLab 路径已按需配置。"
+  fi
+  NGINX_CONF=/etc/nginx/uci.conf
+  [ -f "$NGINX_CONF" ] || NGINX_CONF=/etc/nginx/nginx.conf
+  if [ -f "$NGINX_CONF" ] && command -v nginx >/dev/null 2>&1; then
+    if nginx -t -c "$NGINX_CONF" >/dev/null 2>&1; then
+      /etc/init.d/nginx reload >/dev/null 2>&1 || true
+    else
+      say "nginx 配置检查未通过，请手动运行 nginx -t -c $NGINX_CONF 排查"
+    fi
+  fi
+fi
+
+for svc in homelab-bootstrap homelab-cgroup homelab-guardian homelab-agent; do
+  [ -x "/etc/init.d/$svc" ] && /etc/init.d/$svc enable >/dev/null 2>&1 || true
+done
+for svc in homelab-cgroup homelab-guardian homelab-agent; do
+  [ -x "/etc/init.d/$svc" ] && /etc/init.d/$svc start >/dev/null 2>&1 || true
+done
+
+say "HomeLab OS 已安装：控制台 https://<网关IP>/（HTTP: http://<网关IP>/hl），LuCI 菜单入口: HomeLab OS -> 网络控制台。"
+exit 0

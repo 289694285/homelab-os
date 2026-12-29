@@ -1,0 +1,85 @@
+# release — HomeLab OS APK 打包与发布
+
+本目录保存 HomeLab OS（`luci-app-homelab`）OpenWrt 安装包的**打包/发布脚本**与**包内静态文件**，
+用于从本仓库源码重新打出 `luci-app-homelab-*.apk` 并上传到
+[Releases](https://github.com/289694285/luci-app-homelab/releases)。
+
+仓库里**不包含**：签名私钥、GitHub token、编译产物与 APK。
+
+## 目录结构
+
+```
+release/
+├── prepare_stage.py        # 组装 stage：静态文件 + build/homelab-agent + dist/
+├── build_apk.py            # 打成 apk-tools v3 格式（gzip + RSA 签名）的 .apk
+├── upload_release.py       # 创建/更新 GitHub Release 并上传 APK
+├── stage-files/            # 包内静态文件（按安装后的绝对路径存放）
+│   ├── etc/init.d/         # homelab-agent / -bootstrap / -cgroup / -guardian
+│   ├── usr/share/homelab-os/nginx/*.tpl
+│   ├── usr/share/homelab-os/README.txt     # 路由器上的中文安装说明（{版本} 自动替换）
+│   ├── usr/share/luci/menu.d/luci-app-homelab.json
+│   ├── usr/share/rpcd/acl.d/luci-app-homelab.json
+│   └── www/luci-static/resources/view/homelab/console_hl2.js
+└── package/                # 包元数据脚本
+    ├── .post-install       # 安装后：只生成路由器本机 auth.json / 配置，不带任何凭据
+    └── .pre-deinstall      # 卸载前清理
+```
+
+以下内容在打包时自动生成、不入库：`build/homelab-agent`（Go 交叉编译产物）、`dist/`（前端 vite 构建产物）、
+`release/.stage/`（临时暂存目录）、`luci-app-homelab-*.apk`。
+
+## 依赖
+
+- Go 1.2x（交叉编译 `linux/amd64`，`CGO_ENABLED=0`）
+- Node.js ≥ 22 + pnpm（构建前端 `dist/`）
+- Python 3.9+
+- `openssl`（对 APK 控制段做 RSA-SHA1 签名）
+
+## 构建步骤
+
+```bash
+# 1) 前端（仓库根目录，产物在 dist/）
+pnpm install
+pnpm run build
+
+# 2) Agent（产物在 build/homelab-agent）
+cd agent && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
+  go build -trimpath -ldflags="-s -w" -o ../build/homelab-agent . && cd ..
+
+# 3) 组装 stage（复制静态文件 + 替换 README 里的版本号）
+python release/prepare_stage.py --version 1.0-r14
+
+# 4) 打包并签名（私钥放 release/bing-apk.rsa，或 --key / APK_SIGN_KEY 指定）
+python release/build_apk.py --version 1.0-r14 --key /path/to/bing-apk.rsa
+
+# 5) 上传到 GitHub Release（token 从环境变量读，不落盘）
+GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
+  --tag 1.0-r14 --notes-file release/notes/1.0-r14.md
+# 或手动写 notes：--notes "Release 说明，{size} / {sha} / {apk} 会被自动替换"
+```
+
+说明：
+
+- 签名私钥 `bing-apk.rsa` 已被 `release/.gitignore` 忽略，**绝对不要提交**；公钥随包放在
+  `usr/share/apk/keys/bing-apk.rsa.pub`（见 `.post-install` 的说明）。
+- APK 的 `datahash` 与 `PKGINFO` / `post-install` 每轮都会重新生成；`builddate` 取当前时间，
+  所以两次打包的 SHA256 不同属正常现象。
+- 打包脚本会断言：包内含 `etc/init.d/homelab-agent`、`console_hl2.js`、`etc/init.d/homelab-bootstrap`，
+  且不含 `view/homelab/password.js`（防止旧密码页被打进包里）。
+- 包内说明文件 `usr/share/homelab-os/README.txt` 在路由器上位于 `/usr/share/homelab-os/README.txt`，
+  安装命令里的版本号由 `prepare_stage.py` 自动替换；新增版本时请在那里追加「1.0-rN 更新内容」段落。
+
+## 版本历史
+
+| 版本 | 主要变更 |
+| --- | --- |
+| 1.0-r13 | 无线 AP 图标改为圆形吸顶 AP（Ruijie/Reyee 圆盘，含 Mesh 圆盘）；修复「手动添加 / 扫描局域网」锐捷 AP 的后台采集：其无线终端自动归属并带 SSID / 频段 / RSSI，`telemetry.apNodes` 与射频信息同步填充 |
+| 1.0-r12 | 「全球流量」页新增代理软件选择器（Open-Box / OpenClash），自动探测本机已装内核（Open-Box、OpenClash、Nikki、mihomo）并读取各自配置中的控制地址与密钥；内核名 / 版本 / 网络栈 / 运行状态显示实际内核；新增 `GET/POST /api/v1/proxy/core`，选择持久化到 `proxy-core.json`；遥测新增 `mihomo.core` / `mihomo.coreLabel` |
+| 1.0-r11 | 局域网设备识别增强：mDNS 服务发现扩展、NetBIOS 名称查询、UPnP/SSDP 探测、OUI 公司全表与设备分类，界面显示真实设备名与图标 |
+| 1.0-r1 ~ r10 | 早期版本：从上游 HomeLab OS 合并定制补丁（设备/流量/AP/备份等），详情见各 Release 说明 |
+
+## 相关仓库
+
+- 本仓库（fork，含全部定制）：https://github.com/289694285/homelab-os （`custom` 分支与 `main` 同步）
+- 发布仓库（仅存放 APK 与说明）：https://github.com/289694285/luci-app-homelab
+- 上游：https://github.com/imetn/homelab-os

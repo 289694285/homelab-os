@@ -259,6 +259,8 @@ type MihomoTelemetry struct {
 	MemorySource     string                     `json:"memorySource,omitempty"`
 	Online           bool                       `json:"online"`
 	Version          string                     `json:"version"`
+	Core             string                     `json:"core,omitempty"`
+	CoreLabel        string                     `json:"coreLabel,omitempty"`
 	Mode             string                     `json:"mode"`
 	MemoryMB         float64                    `json:"memoryMb"`
 	Connections      int                        `json:"connections"`

@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"homelab-agent/internal/httpx"
+	"homelab-agent/internal/proxycore"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 type proxyRoutes struct{ a *Agent }
@@ -19,6 +21,50 @@ func (h proxyRoutes) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/mihomo/delay", h.handleMihomoDelay)
 	mux.HandleFunc("/api/v1/mihomo/connections/close", h.handleMihomoConnectionsClose)
 	mux.HandleFunc("/api/v1/mihomo/rules/update", h.handleMihomoRulesUpdate)
+	mux.HandleFunc("/api/v1/proxy/core", h.handleProxyCore)
+}
+
+// handleProxyCore lets the operator see which local proxy cores were detected
+// and pick the one HomeLab should manage (auto / Open-Box / OpenClash / Nikki).
+func (h proxyRoutes) handleProxyCore(w http.ResponseWriter, r *http.Request) {
+	a := h.a
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, proxyCorePayload(proxyCoreResult(a, false)))
+		return
+	case http.MethodPost:
+	default:
+		writeAPIError(w, http.StatusMethodNotAllowed, httpx.CodeMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Core string `json:"core"`
+	}
+	if err := decodeJSONBody(w, r, &body, 1024); err != nil {
+		writeDecodeJSONError(w, err, "bad json")
+		return
+	}
+	sel := strings.ToLower(strings.TrimSpace(body.Core))
+	if !proxycore.ValidSelection(sel) {
+		writeAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "无效的代理内核选择")
+		return
+	}
+	if err := saveProxyCoreSelection(a, sel); err != nil {
+		writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "保存代理软件选择失败")
+		return
+	}
+	a.mihomo.mu.Lock()
+	a.mihomo.mihomoVersion = ""
+	a.mihomo.mihomoMode = ""
+	a.mihomo.mihomoMetaTime = time.Time{}
+	a.mihomo.mu.Unlock()
+	res := proxyCoreResult(a, true)
+	(opsBridge{a}).refreshMihomoMeta(true)
+	a.publishTelemetryOnce()
+	a.recordAudit("operation", "notice", "切换代理软件为 "+res.Active.Label, map[string]string{
+		"selection": res.Selection, "core": res.Active.Core, "label": res.Active.Label, "client": requestClientIP(r),
+	})
+	writeJSON(w, proxyCorePayload(res))
 }
 
 func (h proxyRoutes) handleMihomoSelect(w http.ResponseWriter, r *http.Request) {

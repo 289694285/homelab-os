@@ -258,14 +258,15 @@ func (g gatewayBridge) probeHealthTarget(c context.Context, h string) (float64, 
 	// A proxy-group delay check may take a few seconds; give it its own client
 	// instead of the short general-purpose Mihomo API timeout.
 	probeClient := &http.Client{Timeout: 9 * time.Second}
+	mc := proxyCoreClient(g.a)
 	reqCtx := func(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
 		return ops.MihomoReqCtx(ctx, ops.MihomoClientConfig{
-			BaseURL:    g.a.life.cfg.MihomoURL,
-			Secret:     g.a.life.cfg.MihomoSecret,
+			BaseURL:    mc.BaseURL,
+			Secret:     mc.Secret,
 			HTTPClient: probeClient,
 		}, method, path, body)
 	}
-	ready := g.a != nil && strings.TrimSpace(g.a.life.cfg.MihomoURL) != "" && g.a.life.httpClient != nil
+	ready := g.a != nil && strings.TrimSpace(mc.BaseURL) != "" && g.a.life.httpClient != nil
 	return gw.ProbeHealthTarget(c, h, g.a.siteConfig().LatencyProxyGroups(), ready, reqCtx)
 }
 func (g gatewayBridge) watchWANAddresses()          { g.a.gwEnv().WatchWAN(g.a.life.ctx) }

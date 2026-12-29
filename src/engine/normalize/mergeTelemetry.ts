@@ -203,6 +203,10 @@ export function mergeLiveTelemetry(
   // Real Mihomo groups, leaf nodes, region pools, flows, domain stats, rule providers
   const mihomoRaw =
     live?.mihomo && typeof live.mihomo === "object" && !Array.isArray(live.mihomo) ? live.mihomo : undefined;
+  // Which local proxy core the agent is talking to (Open-Box / OpenClash / ...).
+  const coreLabel =
+    typeof mihomoRaw?.coreLabel === "string" && mihomoRaw.coreLabel.trim() ? mihomoRaw.coreLabel.trim() : "Nikki";
+  const coreStack = mihomoRaw?.core === "openbox" ? "tun" : "tproxy";
   const proxiesMap =
     mihomoRaw?.proxies && typeof mihomoRaw.proxies === "object" && !Array.isArray(mihomoRaw.proxies)
       ? mihomoRaw.proxies
@@ -419,7 +423,7 @@ export function mergeLiveTelemetry(
       id: rp.name,
       name: rp.name,
       behavior: rp.behavior === "ipcidr" || rp.behavior === "classical" ? rp.behavior : "domain",
-      target: "Nikki",
+      target: coreLabel,
       ruleCount: ruleCount !== undefined ? ruleCount : 0,
       hits: 0,
       trafficGb: 0,
@@ -450,7 +454,7 @@ export function mergeLiveTelemetry(
         proxyRatePending: mihomoRaw.proxyRatePending,
         memorySource: typeof mihomoRaw.memorySource === "string" ? mihomoRaw.memorySource : undefined,
         mode: mMode,
-        tunStack: "Nikki / tproxy",
+        tunStack: `${coreLabel} / ${coreStack}`,
         memoryMb: finiteNum(mihomoRaw.memoryMb),
         activeConnections: finiteNum(mihomoRaw.connections),
         proxyTrafficGb: finiteNum(mihomoRaw.proxyTrafficGb),
@@ -460,7 +464,7 @@ export function mergeLiveTelemetry(
       }
     : {
         online: false,
-        version: tr("未启动 (Nikki 已停止)"),
+        version: tr("未启动 ({0} 已停止)", coreLabel),
         path: base.mihomo.path.length === 0 ? base.mihomo.path : [],
         proxyRates: base.mihomo.proxyRates.length === 0 ? base.mihomo.proxyRates : [],
         rates: mergeRates(base.mihomo.rates, mihomoRaw?.rates),
@@ -594,12 +598,14 @@ export function mergeLiveTelemetry(
   const rawActiveApps = sanitizeActiveApps(live?.activeApps);
   const nextTraffic24h = reuseObjectIfEqual(base.traffic24h, rawTraffic24h, 2);
   const nextActiveApps = reuseObjectIfEqual(base.activeApps, rawActiveApps, 3);
+  const nextDns = reuseObjectIfEqual(base.dns, { ...base.dns, upstreamGlobal: tr("随 {0} 代理分流", coreLabel) }, 1);
 
   return {
     ...base,
     freshness: "live",
     flowsFreshness,
     activeApps: nextActiveApps,
+    dns: nextDns,
     tick: base.tick + 1,
     sampledAt,
     wanRates: nextWanRates,

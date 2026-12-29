@@ -238,6 +238,7 @@ type agentMihomoState struct {
 	mihomoSelections map[string]string
 	mihomoRSSMB      float64
 	ruleProvs        []MihomoRuleProvider
+	core             proxyCoreSelector
 }
 
 // agentOpsLocks holds mutexes and semaphores that serialize mutating router

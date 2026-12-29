@@ -1173,8 +1173,6 @@ export const EN: Record<string, string> = {
   "HTTPS 自动证书反代 (Cloudflare DNS-01)": "HTTPS reverse proxy with auto certificates (Cloudflare DNS-01)",
   "智能家居中枢 (米家 / HomeKit)": "Smart home hub (Mijia / HomeKit)",
   "网盘聚合与 WebDAV (Infuse)": "Cloud drive aggregator & WebDAV (Infuse)",
-  "未启动 (Nikki 已停止)": "Not running (Nikki stopped)",
-  "随 Nikki 代理分流": "Follows Nikki proxy routing",
   // engine/normalize/clientsAndPorts.ts
   "智能灯带": "Smart LED strip",
   "无线开关": "Wireless switch",
@@ -1464,6 +1462,9 @@ export const EN: Record<string, string> = {
   "刚刚": "Just now",
   "已退出 {0} {1}前": "Exited {0} {1} ago",
   "未启动": "Not started",
+  "未启动 ({0} 已停止)": "Not started ({0} stopped)",
+  "随 {0} 代理分流": "Follows {0} proxy routing",
+  "代理软件": "Proxy software",
   "未找到匹配的容器": "No matching containers",
   "名称": "Name",
   "状态": "Status",

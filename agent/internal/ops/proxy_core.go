@@ -244,6 +244,8 @@ type MihomoCachedSnapshot struct {
 	Selections    map[string]string
 	RSSMB         float64
 	RuleProviders []model.MihomoRuleProvider
+	Core          string
+	CoreLabel     string
 }
 
 func BuildMihomoTelemetry(sum *traffic.LiveMihomoConnSummary, snap MihomoCachedSnapshot) model.MihomoTelemetry {
@@ -261,6 +263,8 @@ func BuildMihomoTelemetry(sum *traffic.LiveMihomoConnSummary, snap MihomoCachedS
 	return model.MihomoTelemetry{
 		Online:           sum.Online,
 		Version:          snap.Version,
+		Core:             snap.Core,
+		CoreLabel:        snap.CoreLabel,
 		Mode:             mode,
 		MemoryMB:         memory,
 		MemorySource:     source,

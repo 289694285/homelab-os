@@ -1171,8 +1171,6 @@ export const VI: Record<string, string> = {
   "HTTPS 自动证书反代 (Cloudflare DNS-01)": "Reverse proxy HTTPS chứng chỉ tự động (Cloudflare DNS-01)",
   "智能家居中枢 (米家 / HomeKit)": "Trung tâm nhà thông minh (Mijia / HomeKit)",
   "网盘聚合与 WebDAV (Infuse)": "Gộp ổ cloud và WebDAV (Infuse)",
-  "未启动 (Nikki 已停止)": "Chưa khởi động (Nikki đã dừng)",
-  "随 Nikki 代理分流": "Theo phân luồng proxy Nikki",
   // engine/normalize/clientsAndPorts.ts
   "智能灯带": "Dải đèn thông minh",
   "无线开关": "Công tắc không dây",
@@ -1460,6 +1458,9 @@ export const VI: Record<string, string> = {
   "刚刚": "Vừa xong",
   "已退出 {0} {1}前": "Đã thoát {0} {1} trước",
   "未启动": "Chưa khởi động",
+  "未启动 ({0} 已停止)": "Chưa khởi động ({0} đã dừng)",
+  "随 {0} 代理分流": "Theo phân luồng proxy {0}",
+  "代理软件": "Phần mềm proxy",
   "未找到匹配的容器": "Không tìm thấy container khớp",
   "名称": "Tên",
   "状态": "Trạng thái",

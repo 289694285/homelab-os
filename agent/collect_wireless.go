@@ -568,7 +568,7 @@ func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 }
 
 // apRadioHistory returns the per-AP history store, creating it lazily.
-func (a *Agent) apRadioHistory(apID string) *RadioHistoryStore {
+func apRadioHistoryOf(a *Agent, apID string) *RadioHistoryStore {
 	apID = strings.TrimSpace(apID)
 	if apID == "" || a.life.cfg.DataDir == "" {
 		return nil
@@ -587,7 +587,7 @@ func (a *Agent) apRadioHistory(apID string) *RadioHistoryStore {
 }
 
 func (a *Agent) apRadioHistorySnapshot(apID string) []RadioHistoryPoint {
-	st := a.apRadioHistory(apID)
+	st := apRadioHistoryOf(a, apID)
 	if st == nil {
 		return []RadioHistoryPoint{}
 	}
@@ -611,7 +611,7 @@ func (a *Agent) flushAPRadioHistories() {
 // recordAPRadioHistory appends a 5-minute RF/SNR bucket using only the clients
 // associated with this AP (UplinkNode), so per-AP SNR trends are not mixed.
 func (a *Agent) recordAPRadioHistory(apID string, now time.Time, radios []RadioTelemetry) {
-	st := a.apRadioHistory(apID)
+	st := apRadioHistoryOf(a, apID)
 	if st == nil || len(radios) == 0 {
 		return
 	}

@@ -27,7 +27,8 @@ func delayScope(r io.Reader) (string, bool) {
 
 func (a *Agent) measureMihomoNodeDelay(ctx context.Context, nodeName string) int {
 	delayClient := &http.Client{Timeout: 5 * time.Second}
-	base := strings.TrimRight(a.life.cfg.MihomoURL, "/")
+	mc := proxyCoreClient(a)
+	base := strings.TrimRight(mc.BaseURL, "/")
 	testQ := url.QueryEscape("http://www.gstatic.com/generate_204")
 
 	tryEndpoint := func(ep string) (int, int) {
@@ -35,8 +36,8 @@ func (a *Agent) measureMihomoNodeDelay(ctx context.Context, nodeName string) int
 		if err != nil {
 			return 0, 0
 		}
-		if a.life.cfg.MihomoSecret != "" {
-			req.Header.Set("Authorization", "Bearer "+a.life.cfg.MihomoSecret)
+		if mc.Secret != "" {
+			req.Header.Set("Authorization", "Bearer "+mc.Secret)
 		}
 		resp, err := delayClient.Do(req)
 		if err != nil {
@@ -87,9 +88,10 @@ func (a *Agent) measureMihomoNodeDelay(ctx context.Context, nodeName string) int
 
 func (a *Agent) testDelays(ctx context.Context, group string) (map[string]int, int) {
 	testClient := &http.Client{Timeout: 8 * time.Second}
+	mc := proxyCoreClient(a)
 	doGroupDelay := func(group string) map[string]int {
 		u := fmt.Sprintf("%s/group/%s/delay?url=%s&timeout=5000",
-			strings.TrimRight(a.life.cfg.MihomoURL, "/"),
+			strings.TrimRight(mc.BaseURL, "/"),
 			url.PathEscape(group),
 			url.QueryEscape("http://www.gstatic.com/generate_204"),
 		)
@@ -97,8 +99,8 @@ func (a *Agent) testDelays(ctx context.Context, group string) (map[string]int, i
 		if err != nil {
 			return nil
 		}
-		if a.life.cfg.MihomoSecret != "" {
-			req.Header.Set("Authorization", "Bearer "+a.life.cfg.MihomoSecret)
+		if mc.Secret != "" {
+			req.Header.Set("Authorization", "Bearer "+mc.Secret)
 		}
 		resp, err := testClient.Do(req)
 		if err != nil {

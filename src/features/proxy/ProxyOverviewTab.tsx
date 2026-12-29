@@ -43,6 +43,7 @@ import {
 } from "./ProxyHelpers";
 import { latencyTextClass } from "../../lib/signalTone";
 import { TargetLabel } from "./ProxyFlowsTab";
+import { ProxyCorePicker } from "./ProxyCorePicker";
 
 type AnalyticsWin = Extract<TrafficAnalyticsWindow, "24h" | "7d" | "30d" | "90d">;
 type RankTab = "domains" | "rules" | "proxies" | "clients";
@@ -124,6 +125,8 @@ function ProxyOverviewRail({
             {snap.mihomo.online ? tr("运行中") : <OfflineTag />}
           </span>
         </div>
+
+        <ProxyCorePicker />
 
         <SafeModePicker mode={snap.mihomo.mode} onConfirmMode={(next) => void onChangeMode(next)} />
 

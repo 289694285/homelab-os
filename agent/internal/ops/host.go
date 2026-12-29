@@ -43,6 +43,7 @@ type Host struct {
 	ScanCT       func(context.Context, bool) (*ConntrackSnapshot, error)
 	LocalAddrs   func() map[string]bool
 	Mihomo       MihomoClientConfig
+	ProxyCore    func() (core, label string)
 	MihomoVer    *string
 	MihomoMode   *string
 	MihomoPrx    *map[string]json.RawMessage
@@ -104,7 +105,11 @@ func (h Host) MRefresh(force bool) {
 	RefreshMihomoMetaDirect(h.Ctx, h.Mihomo, force, h.MetaMu, h.StateMu, h.MihomoVer, h.MihomoMode, h.MihomoPrx, h.MihomoSel, h.MihomoRSS, h.MihomoAt, h.RSSFn, h.SelFn)
 }
 func (h Host) MRead() model.MihomoTelemetry {
-	return ReadMihomoTelemetryLocked(h.StateMu, h.LatestSum(), h.MihomoVer, h.MihomoMode, h.MihomoPrx, h.MihomoSel, h.MihomoRSS, h.RuleProvs)
+	t := ReadMihomoTelemetryLocked(h.StateMu, h.LatestSum(), h.MihomoVer, h.MihomoMode, h.MihomoPrx, h.MihomoSel, h.MihomoRSS, h.RuleProvs)
+	if h.ProxyCore != nil {
+		t.Core, t.CoreLabel = h.ProxyCore()
+	}
+	return t
 }
 func (h Host) names(ips []string) map[string]string { return LookupLocked(h.StateMu, h.IPToName, ips) }
 func (h Host) ctDeps() ConntrackDeps {

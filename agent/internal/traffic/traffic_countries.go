@@ -94,7 +94,7 @@ const (
 // OpenClash keeps Country.mmdb under /etc/openclash while nikki uses its own
 // runtime directory; probe both and use whichever exists on this router.
 var countryDBPaths = []string{
-	localCountries,
+	"/etc/nikki/run/Country.mmdb",
 	"/etc/openclash/Country.mmdb",
 	"/etc/mihomo/Country.mmdb",
 	"/etc/clash/Country.mmdb",

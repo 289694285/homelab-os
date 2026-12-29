@@ -249,7 +249,7 @@ export function MobileDriveSelector({
 }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 md:hidden">
-      {drives.map((d, idx) => {
+      {drives.map((d) => {
         const pct = d.totalGb > 0 ? Math.min(100, +((d.usedGb / d.totalGb) * 100).toFixed(1)) : 0;
         const isStandby = d.state === "standby";
         const rootKey = getDriveRootKey(d);
@@ -357,7 +357,7 @@ export function DesktopDriveBayGrid({
 }) {
   return (
     <div className="hidden grid-cols-2 gap-4 md:grid">
-      {drives.map((d, idx) => {
+      {drives.map((d) => {
         const pct = d.totalGb > 0 ? Math.min(100, +((d.usedGb / d.totalGb) * 100).toFixed(1)) : 0;
         const isStandby = d.state === "standby";
         const hist = diskIoHistory[d.id] ?? { r: [], w: [] };
@@ -485,7 +485,7 @@ export function DesktopDriveSlimSwitcher({
 }) {
   return (
     <div className="hidden grid-cols-2 gap-3 md:grid">
-      {drives.map((d, idx) => {
+      {drives.map((d) => {
         const pct = d.totalGb > 0 ? Math.min(100, +((d.usedGb / d.totalGb) * 100).toFixed(1)) : 0;
         const isStandby = d.state === "standby";
         const rootKey = getDriveRootKey(d);

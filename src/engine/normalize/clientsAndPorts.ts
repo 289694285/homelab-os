@@ -82,7 +82,7 @@ export function inferDeviceProfile(
   _ip: string,
   mdns?: { model?: string; service?: string; name?: string }
 ): { kind: DeviceKind; zone: "internal" | "iot"; model: string; smartName?: string } {
-  const s = `${name} ${hostname}`.toLowerCase();
+  const s = `${name} ${hostname} ${mdns?.name || ""} ${mdns?.model || ""}`.toLowerCase();
   const macUp = mac.toUpperCase();
   const oui = resolveMacVendor(mac);
 
@@ -99,6 +99,42 @@ export function inferDeviceProfile(
   }
   if (/^appletv/.test(mdnsModel)) {
     return { kind: "apple-tv", zone: "internal", model: "Apple TV 4K" };
+  }
+  // Apple hosts advertising _device-info._tcp expose their hardware identifier
+  // as TXT model (MacBookPro18,3 / iPad13,1 / Macmini9,1 ...).
+  if (/^macbook/.test(mdnsModel)) return { kind: "macbook", zone: "internal", model: "Apple MacBook" };
+  if (/^(?:imac|macmini|macstudio|macpro|mac\d)/.test(mdnsModel)) {
+    return {
+      kind: "mac-mini",
+      zone: "internal",
+      model: /^imac/.test(mdnsModel) ? "Apple iMac" : /^macmini/.test(mdnsModel) ? "Apple Mac mini" : "Apple Mac",
+    };
+  }
+  if (/^ipad/.test(mdnsModel)) return { kind: "ipad", zone: "internal", model: "Apple iPad" };
+  if (/^iphone/.test(mdnsModel)) return { kind: "iphone", zone: "internal", model: "Apple iPhone" };
+  if (/^watch/.test(mdnsModel)) return { kind: "watch", zone: "internal", model: "Apple Watch" };
+
+  // NetBIOS (UDP/137) only yields a computer name; prefix tells the form factor.
+  if (mdns?.service === "netbios") {
+    const nb = (mdns.name || "").toLowerCase();
+    if (/^laptop/.test(nb)) return { kind: "laptop", zone: "internal", model: tr("Windows 笔记本") };
+    if (/^desktop/.test(nb)) return { kind: "pc-tower", zone: "internal", model: tr("Windows 台式机") };
+  }
+
+  // Google Cast (_googlecast._tcp): TXT md=Chromecast / Nest Audio / Nest Hub ...
+  if (mdns?.service === "googlecast") {
+    if (/speaker|audio|home mini|nest mini|nest audio/.test(mdnsModel)) {
+      return { kind: "speaker", zone: "internal", model: "Google Nest 音箱", smartName: tr("Google 音箱") };
+    }
+    if (/display|hub|max/.test(mdnsModel)) {
+      return { kind: "speaker-screen", zone: "internal", model: "Google Nest 智能屏", smartName: tr("Nest 智能屏") };
+    }
+    return {
+      kind: "tv-box",
+      zone: "internal",
+      model: mdns?.model ? (/^chromecast/.test(mdnsModel) ? `Google ${mdns.model}` : mdns.model) : "Google Chromecast",
+      smartName: tr("Chromecast"),
+    };
   }
 
   // Generic router / Mesh / AP matcher (never hardcoded home model or IP)
@@ -288,6 +324,14 @@ export function inferDeviceProfile(
   if (s.includes("mibt") || oui.shortName === "Mijia" || oui.shortName === "Yeelight" || oui.shortName === "Aqara") {
     return { kind: "iot", zone: "iot", model: oui.vendorName };
   }
+  // Remaining mDNS-discovered smart-home accessories (HomeKit / Matter) that no
+  // hostname or vendor rule above could classify.
+  if (mdns?.service === "homekit") {
+    return { kind: "smart-hub", zone: "iot", model: mdns.model ? `HomeKit · ${mdns.model}` : tr("HomeKit 智能设备") };
+  }
+  if (mdns?.service === "matter") {
+    return { kind: "smart-hub", zone: "iot", model: mdns.model ? `Matter · ${mdns.model}` : tr("Matter 智能设备") };
+  }
   // Vendor-based defaults when the hostname gives no usable hint.
   if (oui.vendorId === "apple") return { kind: "iphone", zone: "internal", model: oui.vendorName };
   if (oui.vendorId === "vivo") return { kind: "phone-vivo", zone: "internal", model: tr("{0} 智能手机", oui.shortName) };
@@ -316,6 +360,9 @@ export function inferDeviceProfile(
     oui.vendorId === "bosch" || oui.vendorId === "siemens" || oui.vendorId === "philips"
   ) {
     return { kind: "appliance", zone: "iot", model: oui.vendorName };
+  }
+  if (oui.vendorId === "other" || oui.vendorId === "unknown") {
+    return { kind: "iot", zone: "iot", model: oui.vendorName };
   }
   return { kind: "pc-tower", zone: "internal", model: oui.vendorName };
 }
@@ -387,8 +434,17 @@ export function normalizeClients(
       if (fallback.kind !== "pc-tower") inferred = fallback;
     }
     if (decoUnits.has(mac)) inferred = { kind: "router-ap", zone: "internal", model: cleanStr(decoUnits.get(mac)?.model) };
+    // The friendly name a device announces over mDNS/UPnP/NetBIOS is the real
+    // device name users recognise ("卧室" HomePod, "DESKTOP-XXXX", Chromecast...).
+    const mdnsName = (mdns.name || "").trim();
+    const technicalMdns =
+      /^(?:hass bridge|ac[-_ ]?controller|homebridge|home assistant|ha[-_ ]?bridge|esp[-_]|wled|espressif|generic)/i.test(mdnsName) ||
+      /^[0-9a-f]{8,}$/i.test(mdnsName) ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(mdnsName);
+    const mdnsDisplay = mdnsName && !technicalMdns ? mdnsName : "";
     const displayName =
-      alias || (hostname && hostname !== ip ? hostname : inferred.smartName || ip || model || mac);
+      alias ||
+      (hostname && hostname !== ip ? hostname : mdnsDisplay || inferred.smartName || ip || model || mac);
 
     const band: AccessBand | undefined =
       c.band === "wired" || c.band === "5g" || c.band === "2.4g" || c.band === "iot" || c.band === "vpn"

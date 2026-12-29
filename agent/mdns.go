@@ -11,16 +11,15 @@ import (
 
 // mdnsDevice is what a local service advertisement told us about a LAN host.
 type mdnsDevice struct {
-	Name    string
-	Service string
-	Model   string
+	Name    string // friendly name (AirPlay/Cast instance name, NetBIOS name)
+	Service string // airplay, raop, googlecast, netbios, ...
+	Model   string // product model (AudioAccessory5,1 / iPhone15,2 / Chromecast ...)
 	IP      string
+	Host    string // announced host label (without .local)
 }
 
 // mdnsDiscovery keeps a best-effort IP -> announced service/model table built
-// from periodic multicast DNS sweeps on the LAN bridge. It lets clients that
-// only expose a friendly hostname (e.g. a HomePod named "woshi") be identified
-// by the product model they advertise over AirPlay.
+// from periodic multicast DNS sweeps on the LAN bridge plus NetBIOS queries.
 type mdnsDiscovery struct {
 	mu   sync.RWMutex
 	byIP map[string]mdnsDevice
@@ -45,6 +44,21 @@ func (m *mdnsDiscovery) Lookup(ip string) (mdnsDevice, bool) {
 	return d, ok
 }
 
+// mdnsServiceRank orders discovery sources: mDNS service advertisements are the
+// richest identity, then UPnP descriptions, then bare NetBIOS names.
+func mdnsServiceRank(svc string) int {
+	switch svc {
+	case "":
+		return 0
+	case "netbios":
+		return 1
+	case "upnp":
+		return 2
+	default:
+		return 3
+	}
+}
+
 func (m *mdnsDiscovery) merge(found map[string]mdnsDevice) {
 	if m == nil || len(found) == 0 {
 		return
@@ -52,7 +66,7 @@ func (m *mdnsDiscovery) merge(found map[string]mdnsDevice) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for ip, d := range found {
-		if ip == "" || d.Model == "" && d.Service == "" {
+		if ip == "" || (d.Model == "" && d.Service == "" && d.Name == "" && d.Host == "") {
 			continue
 		}
 		cur, ok := m.byIP[ip]
@@ -63,14 +77,20 @@ func (m *mdnsDiscovery) merge(found map[string]mdnsDevice) {
 			m.byIP[ip] = d
 			continue
 		}
-		if d.Model != "" {
+		dr, cr := mdnsServiceRank(d.Service), mdnsServiceRank(cur.Service)
+		// Only let a richer source replace an existing value; equal-ranked
+		// sources (e.g. AirPlay vs SMB on the same host) just fill the gaps.
+		if d.Model != "" && (cur.Model == "" || dr > cr) {
 			cur.Model = d.Model
 		}
-		if d.Service != "" {
-			cur.Service = d.Service
-		}
-		if d.Name != "" {
+		if d.Name != "" && (cur.Name == "" || dr > cr) {
 			cur.Name = d.Name
+		}
+		if d.Host != "" && (cur.Host == "" || dr > cr) {
+			cur.Host = d.Host
+		}
+		if dr > cr {
+			cur.Service = d.Service
 		}
 		cur.IP = ip
 		m.byIP[ip] = cur
@@ -80,6 +100,17 @@ func (m *mdnsDiscovery) merge(found map[string]mdnsDevice) {
 var mdnsServiceTypes = []string{
 	"_airplay._tcp.local",
 	"_raop._tcp.local",
+	"_device-info._tcp.local",
+	"_googlecast._tcp.local",
+	"_hap._tcp.local",
+	"_spotify-connect._tcp.local",
+	"_workstation._tcp.local",
+	"_smb._tcp.local",
+	"_ssh._tcp.local",
+	"_http._tcp.local",
+	"_ipp._tcp.local",
+	"_printer._tcp.local",
+	"_matter._tcp.local",
 }
 
 // Run performs an initial sweep shortly after startup, then refreshes every
@@ -96,12 +127,40 @@ func (m *mdnsDiscovery) Run(ctx context.Context) {
 		case <-time.After(45 * time.Second):
 		}
 		iface := mdnsLANInterface()
-		if iface == nil {
-			continue
+		if iface != nil {
+			found := mdnsSweep(ctx, iface, 1800*time.Millisecond)
+			m.merge(found)
 		}
-		found := mdnsSweep(ctx, iface, 1600*time.Millisecond)
-		m.merge(found)
+		if ctx.Err() != nil {
+			return
+		}
+		// UPnP/DLNA description fetch for devices that only speak SSDP
+		// (TVs, media boxes, NAS): recovers friendlyName/modelName.
+		known := m.snapshotIPs()
+		if iface != nil {
+			if lanIP := mdnsInterfaceIPv4(iface); lanIP != nil {
+				m.merge(ssdpSweep(ctx, lanIP, known))
+			}
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		// NetBIOS name service: recovers computer names of Windows/Linux PCs
+		// that do not answer mDNS (or whose DHCP lease was lost on reboot).
+		known = m.snapshotIPs()
+		nb := netbiosSweep(ctx, lanArpIPs(), known)
+		m.merge(nb)
 	}
+}
+
+func (m *mdnsDiscovery) snapshotIPs() map[string]bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make(map[string]bool, len(m.byIP))
+	for ip := range m.byIP {
+		out[ip] = true
+	}
+	return out
 }
 
 func mdnsLANInterface() *net.Interface {
@@ -203,49 +262,44 @@ func mdnsSweep(ctx context.Context, iface *net.Interface, timeout time.Duration)
 	instances := make(map[string]*instance)
 	hostIPs := make(map[string]string)
 
+	ensureInstance := func(full string) *instance {
+		key := strings.ToLower(full)
+		it := instances[key]
+		if it == nil {
+			it = &instance{service: normalizeMDNSService(full), name: mdnsInstanceLabel(full)}
+			instances[key] = it
+		} else if it.service == "" {
+			it.service = normalizeMDNSService(full)
+		}
+		return it
+	}
+
 	consume := func(pkt []byte) {
 		for _, rec := range parseMDNSPacket(pkt) {
 			switch rec.typ {
 			case 12: // PTR
-				svc := normalizeMDNSService(rec.name)
-				if svc == "" {
+				if normalizeMDNSService(rec.name) == "" {
 					continue
 				}
-				inst := strings.ToLower(rec.target)
-				it := instances[inst]
-				if it == nil {
-					it = &instance{service: svc, name: mdnsInstanceLabel(rec.target)}
-					instances[inst] = it
-				} else if it.service == "" {
-					it.service = svc
-				}
+				ensureInstance(rec.target)
 			case 16: // TXT
-				inst := strings.ToLower(rec.name)
-				if !strings.Contains(inst, "._airplay._tcp.local") && !strings.Contains(inst, "._raop._tcp.local") {
+				if normalizeMDNSService(rec.name) == "" {
 					continue
 				}
-				it := instances[inst]
-				if it == nil {
-					it = &instance{service: normalizeMDNSService(inst), name: mdnsInstanceLabel(rec.name)}
-					instances[inst] = it
-				}
-				if model := rec.txt["model"]; model != "" {
-					it.model = model
-				} else if model := rec.txt["md"]; model != "" {
-					it.model = model
-				} else if model := rec.txt["am"]; model != "" {
+				it := ensureInstance(rec.name)
+				model := firstTXT(rec.txt, "model", "md", "am")
+				if model != "" && it.model == "" {
 					it.model = model
 				}
-				if fn := rec.txt["fn"]; fn != "" && it.name == "" {
+				fn := firstTXT(rec.txt, "fn", "name")
+				if fn != "" && fn != "=" {
 					it.name = fn
 				}
 			case 33: // SRV
-				inst := strings.ToLower(rec.name)
-				it := instances[inst]
-				if it == nil {
-					it = &instance{service: normalizeMDNSService(inst), name: mdnsInstanceLabel(rec.name)}
-					instances[inst] = it
+				if normalizeMDNSService(rec.name) == "" {
+					continue
 				}
+				it := ensureInstance(rec.name)
 				it.target = strings.ToLower(rec.target)
 			case 1: // A
 				if rec.ip != "" {
@@ -255,7 +309,7 @@ func mdnsSweep(ctx context.Context, iface *net.Interface, timeout time.Duration)
 		}
 	}
 
-	packets := make(chan []byte, 32)
+	packets := make(chan []byte, 64)
 	go func() {
 		b := make([]byte, 9000)
 		for {
@@ -285,7 +339,7 @@ func mdnsSweep(ctx context.Context, iface *net.Interface, timeout time.Duration)
 		if now.After(deadline) {
 			break
 		}
-		if !resent && now.Sub(start) >= 500*time.Millisecond {
+		if !resent && now.Sub(start) >= 600*time.Millisecond {
 			resent = true
 			for _, svc := range mdnsServiceTypes {
 				_, _ = send.WriteToUDP(mdnsBuildQuery(svc), group)
@@ -309,29 +363,71 @@ func mdnsSweep(ctx context.Context, iface *net.Interface, timeout time.Duration)
 		}
 	}
 	for _, it := range instances {
-		if it == nil || it.model == "" {
+		if it == nil || it.service == "" {
 			continue
 		}
-		host := strings.ToLower(it.target)
-		if host == "" {
-			host = strings.ToLower(mdnsHostFromInstance(it.name, it.service))
-		}
+		host := strings.ToLower(strings.TrimSuffix(it.target, "."))
 		ip := hostIPs[host]
 		if ip == "" {
 			continue
 		}
-		d, ok := result[ip]
-		if ok && d.Service == "airplay" && it.service == "raop" {
-			continue
-		}
-		result[ip] = mdnsDevice{
-			Name:    it.name,
+		next := mdnsDevice{
+			Name:    strings.TrimSpace(it.name),
 			Service: it.service,
-			Model:   it.model,
+			Model:   strings.TrimSpace(it.model),
 			IP:      ip,
+			Host:    strings.TrimSuffix(host, ".local"),
 		}
+		// One host often advertises several services (e.g. a HomePod answers
+		// both AirPlay and HomeKit): keep the richest record per IP.
+		if prev, ok := result[ip]; ok {
+			pScore := mdnsInstanceScore(prev)
+			nScore := mdnsInstanceScore(next)
+			if pScore > nScore {
+				continue
+			}
+			if pScore == nScore && prev.Model != "" && next.Model == "" {
+				next.Model = prev.Model
+			}
+			if pScore == nScore && prev.Name != "" && next.Name == "" {
+				next.Name = prev.Name
+			}
+		}
+		result[ip] = next
 	}
 	return result
+}
+
+func mdnsInstanceScore(d mdnsDevice) int {
+	base := 10
+	switch d.Service {
+	case "airplay":
+		base = 100
+	case "deviceinfo":
+		base = 90
+	case "googlecast":
+		base = 80
+	case "raop":
+		base = 70
+	case "homekit":
+		base = 60
+	}
+	if d.Model != "" {
+		base += 4
+	}
+	if d.Name != "" {
+		base += 2
+	}
+	return base
+}
+
+func firstTXT(txt map[string]string, keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(txt[k]); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func normalizeMDNSService(name string) string {
@@ -341,6 +437,28 @@ func normalizeMDNSService(name string) string {
 		return "airplay"
 	case strings.HasSuffix(lower, "_raop._tcp.local"):
 		return "raop"
+	case strings.HasSuffix(lower, "_device-info._tcp.local"):
+		return "deviceinfo"
+	case strings.HasSuffix(lower, "_googlecast._tcp.local"):
+		return "googlecast"
+	case strings.HasSuffix(lower, "_hap._tcp.local"):
+		return "homekit"
+	case strings.HasSuffix(lower, "_spotify-connect._tcp.local"):
+		return "spotify"
+	case strings.HasSuffix(lower, "_workstation._tcp.local"):
+		return "workstation"
+	case strings.HasSuffix(lower, "_smb._tcp.local"):
+		return "smb"
+	case strings.HasSuffix(lower, "_ssh._tcp.local"):
+		return "ssh"
+	case strings.HasSuffix(lower, "_http._tcp.local"):
+		return "http"
+	case strings.HasSuffix(lower, "_ipp._tcp.local"):
+		return "ipp"
+	case strings.HasSuffix(lower, "_printer._tcp.local"):
+		return "printer"
+	case strings.HasSuffix(lower, "_matter._tcp.local"):
+		return "matter"
 	default:
 		return ""
 	}
@@ -348,25 +466,16 @@ func normalizeMDNSService(name string) string {
 
 func mdnsInstanceLabel(name string) string {
 	first := name
-	if i := strings.IndexByte(first, '.'); i > 0 {
+	if i := strings.Index(first, "._"); i > 0 {
+		first = first[:i]
+	} else if i := strings.IndexByte(first, '.'); i > 0 {
 		first = first[:i]
 	}
 	// RAOP instances look like "AABBCCDDEEFF@somename".
 	if i := strings.IndexByte(first, '@'); i >= 0 && i+1 < len(first) {
 		first = first[i+1:]
 	}
-	return first
-}
-
-func mdnsHostFromInstance(name, service string) string {
-	label := strings.TrimSpace(name)
-	if label == "" {
-		return ""
-	}
-	if service == "airplay" || service == "raop" {
-		return label + ".local"
-	}
-	return ""
+	return strings.TrimSpace(first)
 }
 
 type mdnsRecord struct {

@@ -136,9 +136,8 @@ export function mergeLiveTelemetry(
     const device = typeof d.device === "string" ? d.device : "";
     const idStr = cleanStr(d.id);
     if (!mount && !device && !idStr) continue;
-    const rawIface = typeof d.interface === "string" ? d.interface.toLowerCase() : "";
+    const rawIface = typeof (d as { interface?: unknown }).interface === "string" ? String((d as { interface?: unknown }).interface).toLowerCase() : "";
     const isNvme = rawIface.includes("nvme") || (!rawIface && /\/dev\/nvme/i.test(device));
-    const isSata = rawIface.includes("sata") || (!rawIface && !isNvme);
     const healthPct = finiteNum(d.healthPct);
     const powerOnHours = finiteNum(d.powerOnHours);
     const tbwTb = finiteNum(d.tbwTb);
@@ -150,7 +149,7 @@ export function mergeLiveTelemetry(
       name: (typeof d.name === "string" && d.name) || mount || device || idStr,
       model: (typeof d.model === "string" && d.model) || device,
       busType: "Built-in",
-      interface: isNvme ? "M.2 NVMe" : isSata ? "mSATA" : "M.2 NVMe",
+      interface: isNvme ? "M.2 NVMe" : "Internal SATA 3.0",
       mountPoint: mount,
       filesystem: (typeof d.filesystem === "string" && d.filesystem) || "ext4",
       role: (typeof d.role === "string" && d.role) || device,

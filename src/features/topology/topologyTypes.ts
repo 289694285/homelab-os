@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/index.ts";
-import type { ClientDevice, DeviceKind, NetworkSnapshot } from "../../types/network";
+import type { ApRadioNode, ClientDevice, DeviceKind, NetworkSnapshot, NetworkSwitch } from "../../types/network";
 import { formatClientRate } from "../../engine/formatters";
 
 export type TopologyGroupBy = "type" | "link";
@@ -41,7 +41,7 @@ export interface TopoNode {
   badge?: string;
   badgeColor?: string;
   badgeIcon?: "personal" | "media" | "iot" | "wired" | "wifi";
-  kind: "isp" | "gateway" | "ap" | "mesh" | "ssid" | DeviceKind;
+  kind: "isp" | "gateway" | "switch" | "ap" | "mesh" | "ssid" | DeviceKind;
   carrierId?: string;
   rxMbps?: number;
   txMbps?: number;
@@ -275,6 +275,55 @@ export function buildBuckets(clients: ClientDevice[], groupBy: TopologyGroupBy):
     .filter((g): g is LivingBucketModel => Boolean(g && g.clients.length > 0));
   for (const group of groups) Object.assign(group, measuredRates(group.clients));
   return groups;
+}
+
+export interface SwitchBranchModel<T> {
+  sw: NetworkSwitch;
+  key: string;
+  /** 这台交换机要带上无法判断位置的有线设备。 */
+  hostsWired: boolean;
+  children: SwitchBranchModel<T>[];
+  apBranches: T[];
+}
+
+/**
+ * 按 site.json 的接线把 AP 挂到交换机下面。没有配置交换机时全部留在 rootAps，画面与原来相同。
+ * 每台交换机只画一次。互相循环而从路由器走不到的，直接接在路由器上。
+ */
+export function groupBySwitch<T extends { ap: ApRadioNode }>(switches: NetworkSwitch[] | undefined, apBranches: T[]) {
+  const ids = new Set<string>();
+  const list = (switches ?? []).filter((s) => s.id !== "router" && !ids.has(s.id) && ids.add(s.id));
+  const parentOf = (id: string | undefined) => (id && ids.has(id) ? id : "router");
+  const wiredHost = list.find((s) => s.wiredClients)?.id;
+  const visited = new Set<string>();
+  const toBranch = (sw: NetworkSwitch): SwitchBranchModel<T> => {
+    visited.add(sw.id);
+    return {
+      sw,
+      key: `switch:${sw.id}`,
+      hostsWired: sw.id === wiredHost,
+      children: under(sw.id),
+      apBranches: apBranches.filter((b) => parentOf(b.ap.switchId) === sw.id),
+    };
+  };
+  const under = (parent: string): SwitchBranchModel<T>[] =>
+    list.flatMap((sw) => (parentOf(sw.uplinkNodeId) === parent && !visited.has(sw.id) ? [toBranch(sw)] : []));
+  const switchBranches = under("router");
+  for (const sw of list) if (!visited.has(sw.id)) switchBranches.push(toBranch(sw));
+  return {
+    switchBranches,
+    rootAps: apBranches.filter((b) => parentOf(b.ap.switchId) === "router"),
+    wiredAtRoot: !wiredHost,
+  };
+}
+
+/** 交换机下面的所有设备，用来汇总经过它的流量。 */
+export function switchClients<T extends { clients: ClientDevice[] }>(branch: SwitchBranchModel<T>, wired: ClientDevice[]): ClientDevice[] {
+  return [
+    ...(branch.hostsWired ? wired : []),
+    ...branch.apBranches.flatMap((b) => b.clients),
+    ...branch.children.flatMap((child) => switchClients(child, wired)),
+  ];
 }
 
 export function groupTopologyClients(onlineClients: ClientDevice[], groupBy: TopologyGroupBy) {

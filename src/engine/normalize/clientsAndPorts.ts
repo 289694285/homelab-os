@@ -7,6 +7,7 @@ import type {
   DeviceKind,
   EthernetPort,
   NetworkSnapshot,
+  NetworkSwitch,
 } from "../../types/network.ts";
 import { resolveMacVendor } from "../../data/ouiDatabase.ts";
 import {
@@ -386,6 +387,32 @@ export function normalizePorts(
   return out;
 }
 
+/** 规则与后端的 normalizeSwitches 相同：重复 ID 只留第一台，上层不存在或互相循环时改接路由器。 */
+export function normalizeSwitches(live: LiveTelemetryPayload): NetworkSwitch[] {
+  if (!Array.isArray(live.switches)) return [];
+  const byId = new Map<string, NetworkSwitch>();
+  let hasWired = false;
+  for (const raw of live.switches) {
+    const id = raw && typeof raw === "object" ? cleanStr(raw.id) : "";
+    if (!id || id === "router" || byId.has(id)) continue;
+    const wiredClients: boolean = raw.wiredClients === true && !hasWired;
+    hasWired ||= wiredClients;
+    byId.set(id, { id, name: cleanStr(raw.name) || id, uplinkNodeId: cleanStr(raw.uplinkNode), wiredClients });
+  }
+  const parent = new Map<string, string>();
+  for (const sw of byId.values()) {
+    if (!byId.has(sw.uplinkNodeId)) sw.uplinkNodeId = "router";
+    for (let at: string | undefined = sw.uplinkNodeId; at && at !== "router"; at = parent.get(at)) {
+      if (at === sw.id) {
+        sw.uplinkNodeId = "router";
+        break;
+      }
+    }
+    parent.set(sw.id, sw.uplinkNodeId);
+  }
+  return [...byId.values()];
+}
+
 export function buildDynamicApNodes(
   live: LiveTelemetryPayload,
   nextClients: ClientDevice[],
@@ -436,6 +463,7 @@ export function buildDynamicApNodes(
         clientsIot: finiteNum(raw.clientsIot) ?? counts.clientsIot,
         clientsWired: finiteNum(raw.clientsWired) ?? counts.clientsWired,
         online: typeof raw.online === "boolean" ? raw.online : attached.length > 0,
+        switchId: cleanStr(raw.switch) || undefined,
       };
     });
   }

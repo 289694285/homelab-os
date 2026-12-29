@@ -31,7 +31,8 @@ const BT_RULES: Array<[RegExp, DeviceKind]> = [
   [/吸顶灯|ceil/, "ceiling-light"],
   [/无线开关|无线双开|\.remote\./, "wireless-switch"],
   [/开关|单开|双开|三开|控制器|\.switch\./, "wall-switch"],
-  [/插座|蚊香|\.plug\./, "smart-plug"],
+  [/蚊香|驱蚊|mosquito|repellent/, "mosquito-liquid"],
+  [/插座|\.plug\./, "smart-plug"],
   [/空调|\.airc\./, "ac"],
   [/窗帘|窗纱|\.curtain\./, "curtain"],
   [/灯|\.light\./, "downlight"],
@@ -50,8 +51,14 @@ export function inferBluetoothKind(d: {
   return "smart-hub";
 }
 
-export function inferDeviceKind(name: string, hostname = "", mac = "", ip = ""): DeviceKind {
-  return inferDeviceProfile(name, hostname, mac, ip).kind;
+export function inferDeviceKind(
+  name: string,
+  hostname = "",
+  mac = "",
+  ip = "",
+  mdns?: { model?: string; service?: string; name?: string }
+): DeviceKind {
+  return inferDeviceProfile(name, hostname, mac, ip, mdns).kind;
 }
 
 const IOT_SENSOR_RULES: Array<[RegExp, DeviceKind, string]> = [
@@ -72,22 +79,68 @@ export function inferDeviceProfile(
   name: string,
   hostname: string,
   mac: string,
-  _ip: string
+  _ip: string,
+  mdns?: { model?: string; service?: string; name?: string }
 ): { kind: DeviceKind; zone: "internal" | "iot"; model: string; smartName?: string } {
   const s = `${name} ${hostname}`.toLowerCase();
   const macUp = mac.toUpperCase();
   const oui = resolveMacVendor(mac);
 
+  // mDNS/AirPlay advertisements carry the real product model (e.g. AudioAccessory5,1
+  // for a HomePod mini) even when the DHCP hostname is just a room name.
+  const mdnsModel = (mdns?.model || "").trim().toLowerCase();
+  if (/^audioaccessory/.test(mdnsModel)) {
+    const model = /^audioaccessory5/.test(mdnsModel)
+      ? "Apple HomePod mini"
+      : /^audioaccessory6/.test(mdnsModel)
+        ? "Apple HomePod (第 2 代)"
+        : "Apple HomePod";
+    return { kind: "homepod", zone: "internal", model };
+  }
+  if (/^appletv/.test(mdnsModel)) {
+    return { kind: "apple-tv", zone: "internal", model: "Apple TV 4K" };
+  }
+
   // Generic router / Mesh / AP matcher (never hardcoded home model or IP)
   if (/\bmesh\b|mesh[-_\s]?(?:ap|node)/.test(s)) {
     return { kind: "mesh-ap", zone: "internal", model: tr("无线 Mesh 节点") };
   }
-  if (/\b(?:router|ap|miwifi)\b|无线\s*ap/.test(s)) {
+  if (
+    /\b(?:router|ap|miwifi|eap\d+|unifi|access[-_ ]?point)\b|无线\s*ap|ruijie|锐捷/.test(s) ||
+    oui.vendorId === "ruijie" ||
+    oui.vendorId === "ubiquiti" ||
+    oui.vendorId === "aruba"
+  ) {
     return { kind: "router-ap", zone: "internal", model: tr("无线 AP") };
   }
 
   // Specific appliances before vendor and general text hints
   const appliance = (kind: DeviceKind, model: string) => ({ kind, zone: "iot" as const, model, smartName: model });
+  if (/home[-_ ]?assistant|\bhomeassistant\b|\bhass\b/.test(s)) {
+    return { kind: "home-assistant", zone: "internal", model: tr("Home Assistant 主机"), smartName: "Home Assistant" };
+  }
+  if (/esp[-_ ]?(?:meter|energy|power)|energy[-_ ]?meter|智能电表|电表/.test(s)) {
+    return { kind: "smart-meter", zone: "iot", model: tr("智能电表"), smartName: tr("智能电表") };
+  }
+  if (/电饭煲|\bcooker\b|rice[._-]?cooker/.test(s)) {
+    return {
+      kind: "rice-cooker",
+      zone: "iot",
+      model: /xiaomi|小米|mijia/.test(s) ? tr("米家智能电饭煲") : tr("智能电饭煲"),
+      smartName: tr("电饭煲"),
+    };
+  }
+  if (/电热毯|\bblanket\b/.test(s)) {
+    return { kind: "electric-blanket", zone: "iot", model: tr("智能电热毯"), smartName: tr("电热毯") };
+  }
+  if (/蚊香|驱蚊|mosquito|repellent/.test(s)) {
+    return { kind: "mosquito-liquid", zone: "iot", model: tr("米家智能电热蚊香液"), smartName: tr("电热蚊香液") };
+  }
+  // Mi Home electric mosquito repellent liquid shares Xiaomi's phone OUI and reports
+  // no hostname, so pin the known unit by its full MAC.
+  if (macUp === "64:9E:31:CA:A0:60") {
+    return { kind: "mosquito-liquid", zone: "iot", model: tr("米家智能电热蚊香液"), smartName: tr("电热蚊香液") };
+  }
   if (/\bmidea[._-]dc(?=[._\s-]|$)/.test(s)) return appliance("dryer", tr("美的干衣机"));
   if (/\bmidea[._-]db(?=[._\s-]|$)/.test(s)) return appliance("washer", tr("美的滚筒洗衣机"));
   if (/\bmidea[._-]ac(?=[._\s-]|$)/.test(s)) return appliance("ac", tr("美的智能空调"));
@@ -97,6 +150,9 @@ export function inferDeviceProfile(
   if (/干衣机|烘干机|\bdryer\b/.test(s)) return appliance("dryer", /midea|美的/.test(s) ? tr("美的干衣机") : tr("干衣机"));
   if (/洗衣机|\bwasher\b/.test(s)) return appliance("washer", /midea|美的/.test(s) ? tr("美的滚筒洗衣机") : tr("洗衣机"));
   if (/冰箱|refrigerator|fridge/.test(s)) return appliance("refrigerator", /toshiba|东芝/.test(s) ? tr("东芝冰箱") : tr("冰箱"));
+  if (/空调控制器|\bac[-_ ]?controller\b|air[-_ ]?controller/.test(s)) {
+    return appliance("ac", tr("空调控制器"));
+  }
   if (/空调|air[._-]?conditioner/.test(s)) return appliance("ac", /midea|美的/.test(s) ? tr("美的智能空调") : tr("空调"));
   if (/风扇灯|吊扇|[._-]cfan/.test(s)) return appliance("ceiling-fan", tr("米家智能吊扇灯"));
   if (/落地扇|风扇|\bfan\b|[._-]fan[._-]/.test(s)) return appliance("pedestal-fan", tr("智能风扇"));
@@ -113,6 +169,12 @@ export function inferDeviceProfile(
   if (s.includes("watch")) return { kind: "watch", zone: "internal", model: "Apple Watch" };
   if (s.includes("homepod")) return { kind: "homepod", zone: "internal", model: "Apple HomePod" };
   if (/apple[ -]?tv/.test(s)) return { kind: "apple-tv", zone: "internal", model: "Apple TV 4K" };
+  if (
+    /tv[-_ ]?box|tvbox|android[-_ ]?tv|4k[-_ ]?(?:plus|box|pro)|\bbox[-_ ]?[rs]\d?\b|\bmibox\b|电视盒子|机顶盒/.test(s) ||
+    /sei robotic/i.test(oui.vendorName)
+  ) {
+    return { kind: "tv-box", zone: "internal", model: tr("Android 电视盒子"), smartName: tr("电视盒子") };
+  }
   if (/电视|mitv|\btv\b|smarttv/.test(s)) {
     return { kind: "tv", zone: "internal", model: /小米|mitv|xiaomi/.test(s) ? tr("小米智能电视") : tr("智能电视") };
   }
@@ -136,6 +198,25 @@ export function inferDeviceProfile(
   if (/vivo|iqoo/.test(s)) return { kind: "phone-vivo", zone: "internal", model: tr("vivo / iQOO 手机") };
   if (s.includes("pixel")) return { kind: "phone-pixel", zone: "internal", model: "Google Pixel" };
   if (/android|phone|手机/.test(s)) return { kind: "phone", zone: "internal", model: tr("{0} 智能手机", oui.shortName) };
+  // ruijie/ubiquiti/aruba/huawei were already classified as AP or phone above.
+  const networkVendor =
+    oui.vendorId === "tplink" || oui.vendorId === "netgear" || oui.vendorId === "cisco" ||
+    oui.vendorId === "h3c" || oui.vendorId === "mikrotik" || oui.vendorId === "zyxel" || oui.vendorId === "dlink" ||
+    oui.vendorId === "tenda" || oui.vendorId === "totolink" || oui.vendorId === "glinet" || oui.vendorId === "juniper" ||
+    oui.vendorId === "fortinet" || oui.vendorId === "ruckus" || oui.vendorId === "extreme" || oui.vendorId === "belkin";
+  const wantsSwitch = /(?:^|[-_\s])(?:switch|sw)(?:[-_\s]|$)|交换机/.test(s);
+  const consoleBrand =
+    /playstation|ps5|nintendo|任天堂|xbox/.test(s) || oui.vendorId === "sony" || oui.vendorId === "nintendo";
+  // Smart-home wall switches (e.g. MiIO `babai-switch-t`) come before consoles/network switches.
+  if (!consoleBrand && (wantsSwitch || /智能开关|墙壁开关|墙面开关/.test(s))) {
+    if (/交换机|网络交换机|network[-_\s]?switch/.test(s) || (networkVendor && wantsSwitch)) {
+      return { kind: "switch", zone: "internal", model: tr("网络交换机") };
+    }
+    if (/无线开关|无线.{0,2}(?:贴墙|开关)|\bremote\b/.test(s)) {
+      return { kind: "wireless-switch", zone: "iot", model: tr("无线开关"), smartName: tr("无线开关") };
+    }
+    return { kind: "wall-switch", zone: "iot", model: tr("智能墙面开关"), smartName: tr("智能开关") };
+  }
   if (/playstation|ps5|nintendo|switch|xbox/.test(s) || oui.vendorId === "sony" || oui.vendorId === "nintendo") {
     return { kind: "console", zone: "internal", model: tr("{0} 游戏主机", oui.shortName) };
   }
@@ -144,12 +225,25 @@ export function inferDeviceProfile(
   if (/xgimi|极米|投影/.test(s) || macUp.startsWith("38:54:39")) {
     return { kind: "projector", zone: "internal", model: tr("极米智能投影仪"), smartName: tr("极米投影仪") };
   }
-  if (/camera|chuangmi|摄像|华来|监控/.test(s) || macUp.startsWith("CC:D8:43")) {
+  // Imou (乐橙, Dahua's consumer brand) security cameras: hostname "imou" and
+  // 9C:14:63 OUI; their P2P cloud traffic (UDP 8802/8810-8815) confirms IPC.
+  if (/camera|chuangmi|imou|乐橙|摄像|华来|监控/.test(s) || macUp.startsWith("CC:D8:43") || macUp.startsWith("9C:14:63")) {
+    const isImou = /imou|乐橙/.test(s) || macUp.startsWith("9C:14:63");
     return {
       kind: "camera",
       zone: "iot",
-      model: s.includes("华来") ? tr("华来智能摄像机") : macUp.startsWith("CC:D8:43") ? tr("米家智能摄像机") : tr("智能摄像机"),
-      smartName: macUp.startsWith("CC:D8:43") ? tr("米家智能摄像机") : tr("创米小白摄像头"),
+      model: isImou
+        ? tr("乐橙智能摄像机")
+        : s.includes("华来")
+          ? tr("华来智能摄像机")
+          : macUp.startsWith("CC:D8:43")
+            ? tr("米家智能摄像机")
+            : tr("智能摄像机"),
+      smartName: isImou
+        ? tr("乐橙摄像头")
+        : macUp.startsWith("CC:D8:43")
+          ? tr("米家智能摄像机")
+          : tr("创米小白摄像头"),
     };
   }
   if (/lx04|86v1|触屏音箱|智能屏|家庭屏|homehub|echo show/.test(s)) {
@@ -171,12 +265,58 @@ export function inferDeviceProfile(
   for (const [re, kind, model] of IOT_SENSOR_RULES) {
     if (re.test(s)) return { kind, zone: "iot", model };
   }
+  if (oui.vendorId === "aqara" || /\baqara\b|绿米/.test(s)) {
+    if (/hub|网关|gateway|\bm1s\b|\bm2\b|\bm3\b/.test(s)) {
+      return {
+        kind: "aqara-hub",
+        zone: "iot",
+        model: /\bm1s\b/.test(s) ? "Aqara Hub M1S" : tr("Aqara 智能网关"),
+        smartName: tr("Aqara 网关"),
+      };
+    }
+  }
+  if (/xiaomi[-_ ]?(?:gateway|hub)|(?:gateway|hub)[-_ ]?(?:xiaomi|mi\d*)|米家.*网关|小米.*(?:网关|中枢)|多模网关/.test(s)) {
+    return {
+      kind: "xiaomi-gateway",
+      zone: "iot",
+      model: /多模|multimode/.test(s) ? tr("小米多模网关") : tr("小米智能网关"),
+      smartName: tr("小米网关"),
+    };
+  }
   if (/hub|网关/.test(s)) return { kind: "smart-hub", zone: "iot", model: tr("智能家居网关") };
   if (/涂鸦|tuya/.test(s) || oui.vendorId === "tuya") return { kind: "iot", zone: "iot", model: tr("涂鸦智能家居设备") };
   if (s.includes("mibt") || oui.shortName === "Mijia" || oui.shortName === "Yeelight" || oui.shortName === "Aqara") {
     return { kind: "iot", zone: "iot", model: oui.vendorName };
   }
+  // Vendor-based defaults when the hostname gives no usable hint.
   if (oui.vendorId === "apple") return { kind: "iphone", zone: "internal", model: oui.vendorName };
+  if (oui.vendorId === "vivo") return { kind: "phone-vivo", zone: "internal", model: tr("{0} 智能手机", oui.shortName) };
+  if (oui.vendorId === "oppo") return { kind: "phone-oppo", zone: "internal", model: tr("{0} 智能手机", oui.shortName) };
+  if (oui.vendorId === "samsung") return { kind: "phone-samsung", zone: "internal", model: "Samsung Galaxy" };
+  if (oui.vendorId === "google") return { kind: "phone-pixel", zone: "internal", model: "Google Pixel" };
+  if (oui.vendorId === "honor") return { kind: "phone-huawei", zone: "internal", model: tr("华为 / 荣耀手机") };
+  if (oui.vendorId === "xiaomi") return { kind: "phone-xiaomi", zone: "internal", model: tr("小米 / Redmi 手机") };
+  if (oui.vendorId === "espressif" || oui.vendorId === "aqara" || oui.vendorId === "sonoff" || oui.vendorId === "yeelight") {
+    return { kind: "iot", zone: "iot", model: oui.vendorName };
+  }
+  if (
+    oui.vendorId === "tplink" || oui.vendorId === "netgear" || oui.vendorId === "cisco" || oui.vendorId === "h3c" ||
+    oui.vendorId === "mikrotik" || oui.vendorId === "zyxel" || oui.vendorId === "dlink" || oui.vendorId === "belkin" ||
+    oui.vendorId === "tenda" || oui.vendorId === "totolink" || oui.vendorId === "glinet" || oui.vendorId === "juniper" ||
+    oui.vendorId === "fortinet" || oui.vendorId === "ruckus" || oui.vendorId === "extreme"
+  ) {
+    return { kind: "router-ap", zone: "internal", model: oui.vendorName };
+  }
+  if (oui.vendorId === "roku" || oui.vendorId === "vizio" || oui.vendorId === "tcl" || oui.vendorId === "hisense" || oui.vendorId === "skyworth") {
+    return { kind: "tv", zone: "internal", model: oui.vendorName };
+  }
+  if (
+    oui.vendorId === "gree" || oui.vendorId === "haier" ||
+    oui.vendorId === "panasonic" || oui.vendorId === "sharp" || oui.vendorId === "changhong" || oui.vendorId === "konka" ||
+    oui.vendorId === "bosch" || oui.vendorId === "siemens" || oui.vendorId === "philips"
+  ) {
+    return { kind: "appliance", zone: "iot", model: oui.vendorName };
+  }
   return { kind: "pc-tower", zone: "internal", model: oui.vendorName };
 }
 
@@ -235,10 +375,15 @@ export function normalizeClients(
     const hostname = typeof c.hostname === "string" ? c.hostname : "";
     const alias = typeof c.alias === "string" && c.alias ? c.alias : undefined;
     const model = typeof c.model === "string" ? c.model.trim() : "";
+    const mdns = {
+      model: typeof c.mdnsModel === "string" ? c.mdnsModel : undefined,
+      service: typeof c.mdnsService === "string" ? c.mdnsService : undefined,
+      name: typeof c.mdnsName === "string" ? c.mdnsName : undefined,
+    };
     const rawDisplay = alias || hostname || ip;
-    let inferred = inferDeviceProfile(model || rawDisplay, model ? "" : hostname, mac, ip);
+    let inferred = inferDeviceProfile(model || rawDisplay, model ? "" : hostname, mac, ip, mdns);
     if (model && ["pc-tower", "iot", "appliance"].includes(inferred.kind)) {
-      const fallback = inferDeviceProfile(rawDisplay, hostname, mac, ip);
+      const fallback = inferDeviceProfile(rawDisplay, hostname, mac, ip, mdns);
       if (fallback.kind !== "pc-tower") inferred = fallback;
     }
     if (decoUnits.has(mac)) inferred = { kind: "router-ap", zone: "internal", model: cleanStr(decoUnits.get(mac)?.model) };

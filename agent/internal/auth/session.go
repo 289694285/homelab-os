@@ -35,6 +35,7 @@ type Deps struct {
 type Decision struct {
 	Authenticated bool
 	AuthEnabled   bool
+	NeedsSetup    bool
 	Method        string
 	Label         string
 	Token         *TokenInfo
@@ -326,7 +327,7 @@ func (m *Manager) Evaluate(r *http.Request, deps Deps) Decision {
 		return Decision{Authenticated: true, AuthEnabled: false, Method: "disabled"}
 	}
 	if cfg.failClosed {
-		return Decision{Authenticated: false, AuthEnabled: true, Method: "none"}
+		return Decision{Authenticated: false, AuthEnabled: true, NeedsSetup: cfg.needsSetup, Method: "none"}
 	}
 	if ok, method, label := m.matchWhitelist(cfg, r, deps); ok {
 		return Decision{Authenticated: true, AuthEnabled: true, Method: method, Label: label}
@@ -342,7 +343,7 @@ func IsExemptPath(p string) bool {
 		return true
 	}
 	switch p {
-	case "/api/v1/health", "/api/v1/auth/status", "/api/v1/auth/login", "/api/v1/auth/logout":
+	case "/api/v1/health", "/api/v1/auth/status", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/setup":
 		return true
 	}
 	return false
@@ -411,6 +412,9 @@ func (m *Manager) RegisterRoutes(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("/api/v1/auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		m.HandleLogout(w, r, deps)
 	})
+	mux.HandleFunc("/api/v1/auth/setup", func(w http.ResponseWriter, r *http.Request) {
+		m.HandleSetup(w, r, deps)
+	})
 	mux.HandleFunc("/api/v1/auth/password", func(w http.ResponseWriter, r *http.Request) {
 		m.HandlePassword(w, r, deps)
 	})
@@ -427,6 +431,7 @@ func (m *Manager) HandleStatus(w http.ResponseWriter, r *http.Request, deps Deps
 		"ok":            true,
 		"authenticated": dec.Authenticated,
 		"authEnabled":   dec.AuthEnabled,
+		"needsSetup":    dec.NeedsSetup,
 		"method":        dec.Method,
 	}
 	if dec.Authenticated && dec.Label != "" {
@@ -453,7 +458,7 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request, deps Deps)
 	if cfg.failClosed {
 		msg := "鉴权配置异常，请检查路由器 auth.json"
 		if cfg.needsSetup {
-			msg = "尚未设置管理密码，请在路由器执行 homelab-agent --init-auth"
+			msg = "尚未设置管理密码，请先在控制台设置管理密码，或在路由器执行 homelab-agent --init-auth"
 		}
 		httpx.WriteJSONStatus(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": msg})
 		return
@@ -532,6 +537,74 @@ func (m *Manager) HandleLogout(w http.ResponseWriter, r *http.Request, deps Deps
 	}
 	clearSessionCookie(w, r)
 	httpx.WriteJSON(w, map[string]any{"ok": true})
+}
+
+// HandleSetup sets the initial admin password while auth.json does not exist
+// yet, then signs the first session so the console opens immediately.
+func (m *Manager) HandleSetup(w http.ResponseWriter, r *http.Request, deps Deps) {
+	if r.Method != http.MethodPost {
+		httpx.WriteAPIError(w, http.StatusMethodNotAllowed, httpx.CodeMethodNotAllowed, "method not allowed")
+		return
+	}
+	if m == nil {
+		httpx.WriteAPIError(w, http.StatusServiceUnavailable, httpx.CodeServiceUnavailable, "鉴权模块未就绪")
+		return
+	}
+	var body struct {
+		Password string `json:"password"`
+	}
+	if err := httpx.DecodeJSONBody(w, r, &body, 4096); err != nil {
+		httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "请求格式错误")
+		return
+	}
+	select {
+	case m.loginSem <- struct{}{}:
+		defer func() { <-m.loginSem }()
+	default:
+		w.Header().Set("Retry-After", "2")
+		httpx.WriteAPIError(w, http.StatusTooManyRequests, httpx.CodeBusy, "密码校验繁忙，请稍后再试")
+		return
+	}
+	if err := m.SetupPassword(body.Password); err != nil {
+		log.Printf("auth setup failed: %v", err)
+		switch {
+		case errors.Is(err, ErrEmptyPassword):
+			httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "密码不能为空")
+		case errors.Is(err, ErrPasswordTooShort):
+			httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "密码长度至少 8 位")
+		case errors.Is(err, ErrAlreadySetup):
+			httpx.WriteAPIError(w, http.StatusConflict, httpx.CodeConflict, "已设置管理密码，请直接登录或修改密码")
+		case errors.Is(err, ErrUnavailable):
+			httpx.WriteAPIError(w, http.StatusServiceUnavailable, httpx.CodeServiceUnavailable, "鉴权配置不可用")
+		default:
+			httpx.WriteAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "设置管理密码失败，请稍后重试")
+		}
+		return
+	}
+	now := time.Now()
+	cfg := m.CurrentConfig(now)
+	deps.audit("security", "notice", "已设置管理密码", map[string]string{
+		"client": httpx.ClientIP(r),
+	})
+	if cfg != nil && cfg.enabled && !cfg.failClosed {
+		ttl := cfg.EffectiveSessionTTL(false)
+		if token, err := m.SignSessionToken(cfg, now, ttl); err != nil {
+			log.Printf("auth setup: sign session: %v", err)
+		} else {
+			http.SetCookie(w, &http.Cookie{
+				Name:     SessionCookieName,
+				Value:    token,
+				Path:     "/",
+				HttpOnly: true,
+				Secure:   isHTTPSRequest(r),
+				SameSite: http.SameSiteLaxMode,
+				MaxAge:   int(ttl.Seconds()),
+			})
+			httpx.WriteJSON(w, map[string]any{"ok": true, "authenticated": true, "method": "cookie"})
+			return
+		}
+	}
+	httpx.WriteJSON(w, map[string]any{"ok": true, "authenticated": false})
 }
 
 func (m *Manager) HandlePassword(w http.ResponseWriter, r *http.Request, deps Deps) {

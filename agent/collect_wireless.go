@@ -212,6 +212,11 @@ func mergeIWAssocList(site *config.SiteConfig, res map[string]apClientInfo, asso
 
 func fetchXiaomiAPTrafficd(parent context.Context) (map[string]apClientInfo, bool) {
 	site := activeSite()
+	if site != nil {
+		if ap, ok := site.PrimaryAP(); ok && strings.EqualFold(strings.TrimSpace(ap.WebDriver), "ruijie-eweb") {
+			return fetchRuijieAPClients(parent)
+		}
+	}
 	if site.PrimaryAPSSHTarget() == "" {
 		return make(map[string]apClientInfo), false
 	}
@@ -477,6 +482,18 @@ func finalizeRadioTelemetry(order []string, byIf map[string]*RadioTelemetry, sca
 	return result
 }
 
+// fetchPrimaryAPRadios dispatches to the collector matching the site's AP
+// driver: Ruijie eWeb APs have no SSH/iwinfo so their radio data comes from the
+// web API; everything else uses the legacy iwinfo-over-SSH path.
+func fetchPrimaryAPRadios(parent context.Context) ([]RadioTelemetry, bool) {
+	if site := activeSite(); site != nil {
+		if ap, found := site.PrimaryAP(); found && strings.EqualFold(strings.TrimSpace(ap.WebDriver), "ruijie-eweb") {
+			return fetchRuijieAPRadios(parent)
+		}
+	}
+	return fetchXiaomiAPRadios(parent)
+}
+
 func fetchXiaomiAPRadios(parent context.Context) ([]RadioTelemetry, bool) {
 	if activeSite().PrimaryAPSSHTarget() == "" {
 		return nil, false
@@ -522,9 +539,10 @@ func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 	}
 	a.wireless.mu.Unlock()
 
-	radios, ok := fetchXiaomiAPRadios(a.life.ctx)
+	radios, ok := fetchPrimaryAPRadios(a.life.ctx)
+	now := time.Now()
 	a.wireless.mu.Lock()
-	a.wireless.radiosChecked = time.Now()
+	a.wireless.radiosChecked = now
 	var apSnap map[string]apClientInfo
 	if ok {
 		a.wireless.cachedRadios = radios
@@ -539,7 +557,130 @@ func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 	updated := a.wireless.radiosUpdatedAt
 	a.wireless.mu.Unlock()
 	if ok && a.sub.radioHistory != nil {
-		a.sub.radioHistory.Record(time.Now(), radios, apSnap)
+		a.sub.radioHistory.Record(now, radios, apSnap)
+	}
+	if ok {
+		if primary, found := ruijiePrimaryTarget(); found && primary.ID != "" {
+			a.recordAPRadioHistory(primary.ID, now, radios)
+		}
 	}
 	return res, updated
+}
+
+// apRadioHistory returns the per-AP history store, creating it lazily.
+func (a *Agent) apRadioHistory(apID string) *RadioHistoryStore {
+	apID = strings.TrimSpace(apID)
+	if apID == "" || a.life.cfg.DataDir == "" {
+		return nil
+	}
+	a.sub.apRadioMu.Lock()
+	defer a.sub.apRadioMu.Unlock()
+	if a.sub.apRadioHistory == nil {
+		a.sub.apRadioHistory = make(map[string]*RadioHistoryStore)
+	}
+	if st, ok := a.sub.apRadioHistory[apID]; ok {
+		return st
+	}
+	st := NewRadioHistoryStoreForAP(a.life.cfg.DataDir, apID)
+	a.sub.apRadioHistory[apID] = st
+	return st
+}
+
+func (a *Agent) apRadioHistorySnapshot(apID string) []RadioHistoryPoint {
+	st := a.apRadioHistory(apID)
+	if st == nil {
+		return []RadioHistoryPoint{}
+	}
+	return st.Snapshot()
+}
+
+func (a *Agent) flushAPRadioHistories() {
+	a.sub.apRadioMu.Lock()
+	stores := make([]*RadioHistoryStore, 0, len(a.sub.apRadioHistory))
+	for _, st := range a.sub.apRadioHistory {
+		stores = append(stores, st)
+	}
+	a.sub.apRadioMu.Unlock()
+	for _, st := range stores {
+		if st != nil {
+			st.Flush()
+		}
+	}
+}
+
+// recordAPRadioHistory appends a 5-minute RF/SNR bucket using only the clients
+// associated with this AP (UplinkNode), so per-AP SNR trends are not mixed.
+func (a *Agent) recordAPRadioHistory(apID string, now time.Time, radios []RadioTelemetry) {
+	st := a.apRadioHistory(apID)
+	if st == nil || len(radios) == 0 {
+		return
+	}
+	clients := make(map[string]apClientInfo)
+	a.wireless.mu.Lock()
+	for mac, c := range a.wireless.apClients {
+		if c.UplinkNode == apID {
+			clients[mac] = c
+		}
+	}
+	a.wireless.mu.Unlock()
+	st.Record(now, radios, clients)
+}
+
+// refreshRadiosForTarget returns radio telemetry for one AP, caching per AP id.
+// The primary AP keeps using the shared cache/history path above.
+func (a *Agent) refreshRadiosForTarget(target ruijieAPTarget, force bool) ([]RadioTelemetry, string) {
+	if target.Primary {
+		// A logged-out / unconfigured AP must not surface its stale cache.
+		if _, _, _, ok := ruijieCredsForTarget(target); !ok {
+			return nil, ""
+		}
+		return a.refreshRadios(force)
+	}
+	a.wireless.radiosMu.Lock()
+	defer a.wireless.radiosMu.Unlock()
+
+	a.wireless.mu.Lock()
+	entry, has := a.wireless.apRadios[target.ID]
+	if !force && has && len(entry.Radios) > 0 && time.Since(entry.Checked) < 45*time.Second {
+		cp := append([]RadioTelemetry(nil), entry.Radios...)
+		ts := entry.UpdatedAt
+		a.wireless.mu.Unlock()
+		return cp, ts
+	}
+	a.wireless.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(a.life.ctx, 10*time.Second)
+	radios, ok := fetchRuijieAPRadiosFor(ctx, target)
+	cancel()
+	now := time.Now()
+	if ok {
+		updated := now.In(cstZone).Format("15:04:05")
+		a.wireless.mu.Lock()
+		if a.wireless.apRadios == nil {
+			a.wireless.apRadios = make(map[string]apRadioCacheEntry)
+		}
+		a.wireless.apRadios[target.ID] = apRadioCacheEntry{
+			Radios:    append([]RadioTelemetry(nil), radios...),
+			Checked:   now,
+			Sampled:   now,
+			UpdatedAt: updated,
+		}
+		a.wireless.mu.Unlock()
+		a.recordAPRadioHistory(target.ID, now, radios)
+		return radios, updated
+	}
+	// Keep serving this AP's last good sample when a refresh fails.
+	cp := append([]RadioTelemetry(nil), entry.Radios...)
+	return cp, entry.UpdatedAt
+}
+
+// clearAPRadioCache drops the cached radios for one AP (logout / remove).
+func (a *Agent) clearAPRadioCache(apID string) {
+	apID = strings.TrimSpace(apID)
+	if apID == "" {
+		return
+	}
+	a.wireless.mu.Lock()
+	delete(a.wireless.apRadios, apID)
+	a.wireless.mu.Unlock()
 }

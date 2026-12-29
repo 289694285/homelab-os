@@ -22,58 +22,26 @@ export function IspCarrierLogo({
   }
 
   if (carrierId === "unicom") {
-    // China Unicom inspired vermilion Chinese-knot geometric emblem
     return (
-      <svg
+      <img
+        alt=""
         width={size}
         height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
+        src="/china-unicom.svg"
         className="shrink-0"
-      >
-        <rect x="1" y="1" width="22" height="22" rx="6" fill="#E60012" fillOpacity="0.12" />
-        <path
-          d="M12 5.2L15.4 8.6L12 12L8.6 8.6L12 5.2ZM12 12L15.4 15.4L12 18.8L8.6 15.4L12 12Z"
-          stroke="#E60012"
-          strokeWidth="1.9"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M6.2 12L9.1 9.1M17.8 12L14.9 9.1M6.2 12L9.1 14.9M17.8 12L14.9 14.9"
-          stroke="#E60012"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-      </svg>
+      />
     );
   }
 
   if (carrierId === "mobile") {
-    // China Mobile inspired blue-and-green dual wave emblem
     return (
-      <svg
+      <img
+        alt=""
         width={size}
         height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
+        src="/china-mobile.svg"
         className="shrink-0"
-      >
-        <rect x="1" y="1" width="22" height="22" rx="6" fill="#0085D0" fillOpacity="0.12" />
-        <path
-          d="M5.5 11.2C7.4 8.2 10.6 7.4 13.6 9.3C15.5 10.5 17.1 10.7 18.6 9.6"
-          stroke="#0085D0"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-        />
-        <path
-          d="M5.5 14.6C7.6 13.3 9.7 13.5 11.7 14.8C14.2 16.4 16.8 15.8 18.6 13.2"
-          stroke="#8DC63F"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-        />
-      </svg>
+      />
     );
   }
 

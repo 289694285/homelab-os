@@ -19,6 +19,7 @@ type FanTelemetry struct {
 	CPUPeciC     float64 `json:"cpuPeciC"`
 	BoardTempC   float64 `json:"boardTempC"`
 	VrmTempC     float64 `json:"vrmTempC"`
+	CPUPowerW    float64 `json:"cpuPowerW"`
 	AutoStartC   int     `json:"autoStartC"`
 	AutoStopC    int     `json:"autoStopC"`
 	AutoRampC    int     `json:"autoRampC"`
@@ -113,6 +114,9 @@ type TrafficTotals struct {
 
 type SystemTelemetry struct {
 	Host           string               `json:"host"`
+	Model          string               `json:"model,omitempty"`
+	CPUModel       string               `json:"cpuModel,omitempty"`
+	NICModel       string               `json:"nicModel,omitempty"`
 	OSVersion      string               `json:"osVersion"`
 	KernelVersion  string               `json:"kernelVersion"`
 	CPUPct         *float64             `json:"cpuPct"`
@@ -155,6 +159,7 @@ type DiskTelemetry struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
 	Model      string   `json:"model"`
+	Interface  string   `json:"interface,omitempty"`
 	Mount      string   `json:"mount"`
 	Device     string   `json:"device"`
 	Filesystem string   `json:"filesystem"`
@@ -173,6 +178,9 @@ type ClientTelemetry struct {
 	Hostname      string    `json:"hostname"`
 	Alias         string    `json:"alias,omitempty"`
 	Model         string    `json:"model,omitempty"`
+	MdnsModel     string    `json:"mdnsModel,omitempty"`
+	MdnsService   string    `json:"mdnsService,omitempty"`
+	MdnsName      string    `json:"mdnsName,omitempty"`
 	FixedIP       bool      `json:"fixedIp"`
 	Online        bool      `json:"online"`
 	Interface     string    `json:"iface"`
@@ -300,6 +308,7 @@ type RadioTelemetry struct {
 	CoChannelExternal int     `json:"coChannelExternal"`
 	StrongNeighbors   int     `json:"strongNeighbors"`
 	StrongestDbm      int     `json:"strongestDbm"`
+	ObssUtilPct       int     `json:"obssUtilPct,omitempty"`
 	ClientsCount      int     `json:"clientsCount"`
 }
 

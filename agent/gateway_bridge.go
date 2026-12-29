@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"io"
 	"maps"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
@@ -12,9 +14,15 @@ import (
 
 	gw "homelab-agent/internal/gateway"
 	"homelab-agent/internal/model"
+	"homelab-agent/internal/ops"
 	"homelab-agent/internal/policy"
 	"homelab-agent/internal/traffic"
 )
+
+func init() {
+	// Line latency probes must leave through the real WAN, not through the TUN proxy.
+	gw.PingInterface = currentWanDevice
+}
 
 const defaultConntrackPath, wanJournalName, dnsStreamCapacity, dnsStreamLease, dnsStreamPerSecond, dnsStreamPageLimit, dnsGapCapacity, healthMinuteCap, healthHourCap, healthPingInterval, healthPingFresh, githubProbeTargetURL, pingOK, pingTimeout, pingUnavailable, pingUnparsed = gw.DefaultConntrackPath, gw.WANJournalName, gw.DNSStreamCapacity, gw.DNSStreamLease, gw.DNSStreamPerSecond, gw.DNSStreamPageLimit, gw.DNSGapCapacity, gw.HealthMinuteCap, gw.HealthHourCap, gw.HealthPingInterval, gw.HealthPingFresh, gw.GitHubProbeTargetURL, gw.PingOK, gw.PingTimeout, gw.PingUnavailable, gw.PingUnparsed
 
@@ -247,7 +255,18 @@ func (g gatewayBridge) healthSampler(h *HealthHistory) {
 	})
 }
 func (g gatewayBridge) probeHealthTarget(c context.Context, h string) (float64, string) {
-	return gw.ProbeHealthTarget(c, h, g.a.siteConfig().LatencyProxyGroups(), g.a != nil && strings.TrimSpace(g.a.life.cfg.MihomoURL) != "" && g.a.life.httpClient != nil, opsBridge(g).mihomoReqCtx)
+	// A proxy-group delay check may take a few seconds; give it its own client
+	// instead of the short general-purpose Mihomo API timeout.
+	probeClient := &http.Client{Timeout: 9 * time.Second}
+	reqCtx := func(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
+		return ops.MihomoReqCtx(ctx, ops.MihomoClientConfig{
+			BaseURL:    g.a.life.cfg.MihomoURL,
+			Secret:     g.a.life.cfg.MihomoSecret,
+			HTTPClient: probeClient,
+		}, method, path, body)
+	}
+	ready := g.a != nil && strings.TrimSpace(g.a.life.cfg.MihomoURL) != "" && g.a.life.httpClient != nil
+	return gw.ProbeHealthTarget(c, h, g.a.siteConfig().LatencyProxyGroups(), ready, reqCtx)
 }
 func (g gatewayBridge) watchWANAddresses()          { g.a.gwEnv().WatchWAN(g.a.life.ctx) }
 func (g gatewayBridge) auditWAN(e wanTimelineEvent) { gw.AuditWAN(e, g.a.recordAudit) }

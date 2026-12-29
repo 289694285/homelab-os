@@ -48,6 +48,9 @@ class TelemetryStore {
   private failStreak = 0;
   private needsFull = false;
   private pendingHistoryRecovery = false;
+  // Optimistic DHCP static-binding overrides, keyed by upper-case MAC, held
+  // until the server confirms the change and a fresh snapshot arrives.
+  private fixedIpOverrides = new Map<string, boolean>();
 
   getState = (): TelemetryState => this.state;
 
@@ -59,6 +62,35 @@ class TelemetryStore {
       this.listeners.delete(listener);
     };
   };
+
+  private withFixedIpOverrides(snap: NetworkSnapshot): NetworkSnapshot {
+    if (this.fixedIpOverrides.size === 0) return snap;
+    let changed = false;
+    const clients = snap.clients.map((c) => {
+      const override = this.fixedIpOverrides.get(c.mac.toUpperCase());
+      if (override === undefined || c.fixedIp === override) return c;
+      changed = true;
+      return { ...c, fixedIp: override };
+    });
+    return changed ? { ...snap, clients } : snap;
+  }
+
+  isFixedIpPending(mac: string): boolean {
+    return this.fixedIpOverrides.has(mac.toUpperCase());
+  }
+
+  setFixedIpPending(mac: string, fixedIp: boolean): void {
+    const key = mac.toUpperCase();
+    if (this.fixedIpOverrides.get(key) === fixedIp) return;
+    this.fixedIpOverrides.set(key, fixedIp);
+    this.emit({ snap: this.withFixedIpOverrides(this.state.snap) });
+  }
+
+  clearFixedIpPending(mac: string): void {
+    const key = mac.toUpperCase();
+    if (!this.fixedIpOverrides.delete(key)) return;
+    this.emit({ snap: this.withFixedIpOverrides(this.state.snap) });
+  }
 
   private emit(patch: Partial<TelemetryState>): void {
     this.state = { ...this.state, ...patch };
@@ -171,7 +203,7 @@ class TelemetryStore {
               ? { ...nextSnap, freshness: "paused" as const }
               : nextSnap;
           this.emit({
-            snap: finalSnap,
+            snap: this.withFixedIpOverrides(finalSnap),
             liveReady: true,
             liveOffline: false,
           });

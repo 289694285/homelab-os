@@ -1,4 +1,6 @@
 import { tr } from "../../i18n/index.ts";
+import { useEffect, useState, type ReactNode } from "react";
+import { fetchTopologyEvents, type TopologyEvent } from "../../components/observe/api";
 import {
   IconCloud as Cloud,
   IconCode as Code2,
@@ -12,6 +14,7 @@ import {
 import type { NetworkSnapshot, SnapshotFreshness } from "../../types/network";
 import type { PingProbeItem } from "../../engine/policy6Api";
 import { IspCarrierLogo } from "../../components/IspCarrierLogo";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import { N150Chassis } from "../../components/N150Chassis";
 import { CapsuleSeg, DualAreaChart, VendorLatencyGrid, fmtGb, fmtMbps, fmtUptimeZh } from "../../components/v5/UniFiPrimitives";
 
@@ -27,6 +30,49 @@ export interface LiveAppItem {
   label: string;
   color: string;
   conns: number;
+}
+
+export function WanAddrToggle({ value, mask, className }: { value: string; mask: ReactNode; className?: string }) {
+  const [shown, setShown] = useState(false);
+  if (!value) return <span className={className}>-</span>;
+  return (
+    <button
+      type="button"
+      onClick={() => setShown((v) => !v)}
+      title={shown ? tr("点击隐藏") : tr("点击显示")}
+      aria-pressed={shown}
+      className={`${className ?? ""} cursor-pointer select-none`}
+    >
+      {shown ? value : mask}
+    </button>
+  );
+}
+
+// IPv4/IPv6 只保留最后一段，隐藏部分用 8 个紧密相连的居中小圆点「·」，点串与尾段之间留一个空格：27.10.6.89 → ········ 89
+export function maskWanAddr(value: string): ReactNode {
+  const dots = <span className="tracking-[-0.45em]">{"·".repeat(8)}</span>;
+  const v = value.trim();
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v)) {
+    return <>{dots}{" "}{v.split(".")[3]}</>;
+  }
+  const slash = v.indexOf("/");
+  const addr = slash >= 0 ? v.slice(0, slash) : v;
+  const suffix = slash >= 0 ? v.slice(slash) : "";
+  if (addr.includes(":")) {
+    const groups = addr.split(":");
+    let lastIdx = -1;
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (groups[i]) {
+        lastIdx = i;
+        break;
+      }
+    }
+    if (lastIdx >= 0) {
+      return <>{dots}{" "}{groups[lastIdx]}{suffix}</>;
+    }
+    return <>{dots}{" "}{suffix}</>;
+  }
+  return <>{dots}{" "}{suffix}</>;
 }
 
 export function FreshnessBadge({ freshness }: { freshness: SnapshotFreshness }) {
@@ -238,6 +284,41 @@ export function OverviewWanSection({
   onOpenDrive,
   onOpenEvents,
 }: OverviewWanSidebarProps) {
+  const [recentEvents, setRecentEvents] = useState<TopologyEvent[]>([]);
+  useEffect(() => {
+    let stopped = false;
+    let timer: number | undefined;
+    const tick = async () => {
+      if (document.hidden) return;
+      const res = await fetchTopologyEvents(24);
+      if (!stopped && res && Array.isArray(res.events)) setRecentEvents(res.events);
+    };
+    void tick();
+    timer = window.setInterval(() => void tick(), 15_000);
+    const onVisible = () => {
+      if (!document.hidden) void tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  const eventRows =
+    recentEvents.length > 0
+      ? recentEvents.slice(0, 3).map((ev, idx) => ({
+          id: `${ev.ts}-${ev.mac}-${idx}`,
+          time: ev.time.slice(11, 16),
+          message: `${ev.name} · ${ev.detail}`,
+          warn: ev.kind === "offline" || ev.kind === "ip_change",
+        }))
+      : (snap.systemEvents ?? []).slice(0, 3).map((ev) => ({
+          id: ev.id,
+          time: ev.time,
+          message: ev.message,
+          warn: ev.severity === "warning" || ev.severity === "critical",
+        }));
   const routingItems =
     liveApps.length > 0
       ? liveApps.slice(0, 6)
@@ -294,13 +375,19 @@ export function OverviewWanSection({
           <div className="flex flex-col text-[length:var(--u5-fs-sm)]">
             <div className="flex items-center justify-between gap-3 py-[3px]">
               <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">WAN IPv4</span>
-              <span className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]">{snap.router.wanIp || "-"}</span>
+              <WanAddrToggle
+                value={snap.router.wanIp || ""}
+                mask={maskWanAddr(snap.router.wanIp || "")}
+                className="u5-mono truncate text-right font-medium text-[var(--u5-ink)]"
+              />
             </div>
             <div className="flex items-center justify-between gap-3 py-[3px]">
               <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("IPv6 前缀")}</span>
-              <span className="u5-mono truncate text-right text-[length:var(--u5-fs-xs)] font-medium text-[var(--u5-ink)]">
-                {snap.router.wanAddress?.ipv6Prefix || "-"}
-              </span>
+              <WanAddrToggle
+                value={snap.router.wanAddress?.ipv6Prefix || ""}
+                mask={maskWanAddr(snap.router.wanAddress?.ipv6Prefix || "")}
+                className="u5-mono truncate text-right text-[length:var(--u5-fs-xs)] font-medium text-[var(--u5-ink)]"
+              />
             </div>
             <div className="flex items-center justify-between gap-3 py-[3px]">
               <span className="shrink-0 whitespace-nowrap text-[var(--u5-ink-2)]">{tr("CPU / 内存")}</span>
@@ -395,7 +482,7 @@ export function OverviewWanSection({
             <span className="text-[var(--u5-ink-2)]">
               {tr("24h 线路健康")}{" "}
               <span className="u5-mono font-semibold text-[var(--u5-ok)]">
-                {snap.wanUptime !== null ? `${snap.wanUptime.toFixed(2)}%` : snap.wanOnline ? "100%" : tr("离线")}
+                {snap.wanUptime !== null ? `${snap.wanUptime.toFixed(2)}%` : snap.wanOnline ? "100%" : <OfflineTag />}
               </span>
             </span>
             <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
@@ -416,7 +503,7 @@ export function OverviewWanSection({
         <div className="flex items-center justify-between">
           <span className="text-[length:var(--u5-fs-sm)] font-semibold text-[var(--u5-ink)]">{tr("智能分流托管")}</span>
           <button type="button" onClick={onOpenProxy} className="text-[length:var(--u5-fs-sm)] text-[var(--u5-blue)] hover:underline">
-            {snap.mihomo.online ? tr("托管中") : tr("离线")}
+            {snap.mihomo.online ? tr("托管中") : <OfflineTag />}
           </button>
         </div>
         <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
@@ -472,20 +559,23 @@ export function OverviewWanSection({
           </button>
         </div>
         <div className="flex flex-col gap-1.5 text-[length:var(--u5-fs-sm)]">
-          {(snap.systemEvents ?? []).slice(0, 3).length > 0 ? (
-            (snap.systemEvents ?? []).slice(0, 3).map((ev, idx) => (
-              <div key={ev.id || idx} className="flex items-center justify-between gap-2">
+          {eventRows.length > 0 ? (
+            eventRows.map((ev) => (
+              <button
+                key={ev.id}
+                type="button"
+                onClick={onOpenEvents}
+                className="-mx-1 flex w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[var(--u5-r-xs)] px-1 text-left transition hover:bg-[var(--u5-hover)]"
+              >
                 <span
                   className={`truncate ${
-                    ev.severity === "warning" || ev.severity === "critical"
-                      ? "text-[var(--u5-warn)]"
-                      : "text-[var(--u5-ink-2)]"
+                    ev.warn ? "text-[var(--u5-warn)]" : "text-[var(--u5-ink-2)]"
                   }`}
                 >
                   {ev.message}
                 </span>
                 <span className="u5-mono shrink-0 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{ev.time}</span>
-              </div>
+              </button>
             ))
           ) : (
             <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("暂无未处理告警")}</div>

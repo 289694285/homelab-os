@@ -119,12 +119,14 @@ export function FlowTree({
 
     let drag: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
+      // Manual zoom: plain mouse-wheel zooms around the pointer; ctrl/meta (trackpad pinch) also zooms.
       if (e.cancelable) e.preventDefault();
       const rect = stageRef.current?.getBoundingClientRect();
       if (!rect) return;
       const z = zoomRef.current;
-      const next = Math.min(2.5, Math.max(0.24, +(z * Math.exp(-Math.max(-80, Math.min(80, e.deltaY)) * 0.008)).toFixed(3)));
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      const delta = Math.max(-300, Math.min(300, e.deltaY * unit));
+      const next = Math.min(4, Math.max(0.24, +(z * Math.exp(-delta * (e.ctrlKey || e.metaKey ? 0.004 : 0.0018))).toFixed(3)));
       applyPinchZoom(next, { u: (e.clientX - rect.left) / z, v: (e.clientY - rect.top) / z, x: e.clientX, y: e.clientY });
     };
     const onPointerDown = (e: PointerEvent) => {

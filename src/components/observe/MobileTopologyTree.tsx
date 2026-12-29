@@ -13,6 +13,7 @@ import { formatClientRate } from "../../engine/formatters";
 import { wifiSignalTextClass } from "../../lib/signalTone";
 import { IspCarrierLogo } from "../IspCarrierLogo";
 import { HardwareGlyph } from "../HardwareGlyph";
+import { OfflineTag } from "../v5/OfflineTag";
 import { TopologyCanvasView } from "../../features/topology/TopologyCanvasView";
 import { formatCompactApLabel } from "../../features/topology/floorplan/floorplanCalc";
 import {
@@ -586,7 +587,7 @@ export function MobileTopologyTree({
               }`}
             />
             <span className={snap.wanOnline ? "font-medium text-[var(--u5-ok)]" : "font-medium text-[var(--u5-bad)]"}>
-              {snap.wanOnline ? tr("在线") : tr("离线")}
+              {snap.wanOnline ? tr("在线") : <OfflineTag />}
             </span>
             {typeof snap.router.wan1LatencyMs === "number" && snap.router.wan1LatencyMs > 0 && (
               <span className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">

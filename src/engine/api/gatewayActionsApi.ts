@@ -2,6 +2,7 @@ import { tr } from "../../i18n/index.ts";
 import { expectObject, httpRaw, isRecord } from "../../lib/http.ts";
 import { withConfirm } from "../../lib/confirm.ts";
 import { networkChange } from "../networkChange.ts";
+import type { NetworkChangeDecision } from "../networkChange.ts";
 import type { DelayResult } from "../monitor.ts";
 import type { FanCommand, FanTelemetry, MihomoMode } from "../../types/network.ts";
 import { canCloseFlow } from "../telemetryNormalize.ts";
@@ -263,14 +264,19 @@ export async function sendLiveDhcpStatic(
   mac: string,
   ip: string,
   name: string,
-  pin: boolean
+  pin: boolean,
+  options?: { onDecision?: (decision: NetworkChangeDecision) => void }
 ): Promise<boolean> {
   try {
-    const res = await networkChange("/api/v1/dhcp/static", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mac, ip, name, pin }),
-    });
+    const res = await networkChange(
+      "/api/v1/dhcp/static",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mac, ip, name, pin }),
+      },
+      { onDecision: options?.onDecision }
+    );
     return await parseActionOk(res);
   } catch (err) {
     warnNonAbort("sendLiveDhcpStatic", err);

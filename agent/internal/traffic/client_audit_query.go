@@ -172,7 +172,7 @@ func (a *longWindowAcc) mergeProxies(cl HourlyClientRollup) bool {
 			if a.remaining < 0 {
 				return false
 			}
-			pa = &ProxyBucketStat{IsProxy: eg != "DIRECT" && eg != "REJECT" && eg != "REJECT-DROP"}
+			pa = &ProxyBucketStat{IsProxy: isMihomoProxyEgress(eg)}
 			a.proxyAgg[eg] = pa
 		}
 		pa.Down += ps.Down
@@ -393,6 +393,7 @@ func (tc *Collector) queryLongWindow(ctx context.Context,
 	stepSec := stepHours * 3600
 	acc := newLongWindowAcc(proxyFilter, deviceRequested, deviceMatchKeys, stepSec)
 
+	resolver := tc.countries.Load()
 	for hr, err := range tc.ArchivedHours(ctx, hours, startUnix, curHourUnix+3600, hotSince) {
 		if err != nil {
 			return map[string]any{"ok": false, "error": "历史归档不完整"}, ver
@@ -400,12 +401,12 @@ func (tc *Collector) queryLongWindow(ctx context.Context,
 		if hr == nil {
 			continue
 		}
+		normalizeLegacyHourRollup(hr, resolver)
 		if !acc.ingestHour(hr) {
 			return map[string]any{"ok": false, "error": ErrHistoryBudget.Error()}, ver
 		}
 	}
 
-	resolver := tc.countries.Load()
 	if !deviceRequested && proxyFilter == "" {
 		backfillRegionStats(
 			&acc.regions,

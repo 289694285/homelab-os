@@ -23,11 +23,13 @@ export function PwmFanCurveSvg({ fan, cpuTemp, compact = false }: { fan?: FanTel
     return () => ro.disconnect();
   }, []);
 
-  const start = fan?.autoStartC ?? 40;
-  const stop = fan?.autoStopC ?? Math.max(25, start - 3);
-  const ramp = fan?.autoRampC ?? 45;
-  const full = fan?.autoFullC ?? 75;
-  const startPct = fan?.autoStartPct ?? 47;
+  // Boards without a controllable fan report 0 for every threshold; treat
+  // those as "not configured" instead of drawing a 0°C curve.
+  const start = fan?.autoStartC || 40;
+  const stop = fan?.autoStopC || Math.max(25, start - 3);
+  const ramp = fan?.autoRampC || 45;
+  const full = fan?.autoFullC || 75;
+  const startPct = fan?.autoStartPct || 47;
   const usingPeci = typeof fan?.cpuPeciC === "number" && fan.cpuPeciC > 0;
   const cur = usingPeci ? fan.cpuPeciC : typeof cpuTemp === "number" && cpuTemp > 0 ? cpuTemp : undefined;
 

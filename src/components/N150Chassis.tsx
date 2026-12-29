@@ -8,25 +8,32 @@ import { framePose, panelScaleY, presetPose, shell, useChassisOrbit, type Perspe
 export type { Perspective } from "./useChassisOrbit";
 export { N150Defs } from "./N150Defs";
 
-export const frontKeys = [
-  "Power",
-  "HDD",
-  "AT / ATX2",
-  "RTC RST1",
-  "HDMI",
-  "DP",
-  "SIM-1",
-  "CONSOLE",
-  "USB 2.0 #1",
-  "USB 2.0 #2",
-  "USB 3.0 #1",
-  "USB 3.0 #2",
-];
+// Generic front panel for a compact x86 gateway: power, storage LED and two USB 3.0 ports.
+export const frontKeys = ["Power", "HDD", "USB 3.0 #1", "USB 3.0 #2"];
 export const rearKeys = ["DC-12V", "ETH0", "ETH1", "ETH2", "ETH3", "ETH4", "ETH5"];
 // Socket centres in the rear panel's viewBox, shared by the artwork, lights and plugs.
-const powerJack = {x:204, y:326};
-const jackX = (index: number) => 280 + index * 92;
 const jackY = 334;
+
+/** Ethernet port ids actually present on the gateway, in panel order. */
+export function chassisEthernetIds(ports?: EthernetPort[]): string[] {
+  const ids = (ports ?? [])
+    .map((p) => p.id.toUpperCase())
+    .filter((id) => /^ETH\d+$/.test(id));
+  const unique = Array.from(new Set(ids)).slice(0, 6);
+  return unique.length ? unique : ["ETH0", "ETH1"];
+}
+
+type RearSlot = { id: string; x: number };
+// The rear panel adapts to the physical port count: dual-NIC boxes get a centred,
+// roomier layout instead of six cramped sockets.
+function rearLayout(ids: string[]): { powerX: number; jacks: RearSlot[] } {
+  const n = ids.length;
+  if (n === 1) return { powerX: 330, jacks: [{ id: ids[0], x: 520 }] };
+  if (n === 2) return { powerX: 292, jacks: [{ id: ids[0], x: 472 }, { id: ids[1], x: 596 }] };
+  if (n >= 6) return { powerX: 204, jacks: rearKeys.slice(1).map((id, i) => ({ id, x: 280 + i * 92 })) };
+  const left = 356, right = 792, step = (right - left) / (n - 1);
+  return { powerX: 242, jacks: ids.map((id, i) => ({ id, x: Math.round(left + i * step) })) };
+}
 const repeat = (n: number, draw: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => draw(i));
 
 // Precompute the 20 curved vent cutouts as rotated subpaths so the cover plate punches real
@@ -304,7 +311,7 @@ function Face({ front, ports, io, online, still, artPrefix }: PanelProps & { fro
         <>
           {hit(
             "Power",
-            196,
+            240,
             317,
             47,
             88,
@@ -331,7 +338,7 @@ function Face({ front, ports, io, online, still, artPrefix }: PanelProps & { fro
           )}
           {hit(
             "HDD",
-            247,
+            296,
             312,
             41,
             79,
@@ -352,167 +359,64 @@ function Face({ front, ports, io, online, still, artPrefix }: PanelProps & { fro
               <circle r="2.2" cx="-2" cy="-2" opacity=".6" />
             </>,
           )}
-          {hit(
-            "AT / ATX2",
-            285,
-            309,
-            36,
-            87,
-            <>
-              <text y="-31" fontSize="11">
-                AT
-              </text>
-              <text y="-19" fontSize="11">
-                ATX2
-              </text>
-              <rect x="-14" y="-8" width="28" height="16" rx="2" fill="black" stroke="#46484a" />
-              <rect x="-13" y="-7" width="13" height="14" rx="2" fill="url(#bk-rail)" />
-            </>,
-          )}
-          {hit(
-            "RTC RST1",
-            329,
-            317,
-            46,
-            99,
-            <>
-              <text y="-35" fontSize="11">
-                RTC
-              </text>
-              <text y="-23" fontSize="11">
-                RST1
-              </text>
-              <circle r="10" fill="#18191b" stroke="#09090a" />
-              <circle r="8" fill="url(#bk-body)" />
-              <circle r="3" fill="#090a0b" />
-            </>,
-          )}
-          {hit(
-            "HDMI",
-            397,
-            315,
-            88,
-            54,
-            <>
-              <text y="-30" fontSize="13">
-                HD
-              </text>
-              <path
-                d="M-37 11V-5L-27 -13H27L37 -5V11L29 14H-29Z"
-                fill="#070809"
-                stroke="url(#bk-jack)"
-                strokeWidth="4"
-              />
-              <rect x="-27" y="-3" width="54" height="6" rx="1" fill="#36373a" />
-              {repeat(19, (i) => (
-                <path key={i} d={`M${-24 + i * 2.67} -3v3`} stroke="#bb9c57" />
-              ))}
-              {io?.hdmi === "connected" && <LED x={30} y={-34} color="#3cea8a" />}
-            </>,
-          )}
-          {hit(
-            "DP",
-            397,
-            362,
-            94,
-            40,
-            <>
-              <text y="34" fontSize="13">
-                DP
-              </text>
-              <path d="M-42 12V-12H30L42 0V12Z" fill="#050609" stroke="url(#bk-jack)" strokeWidth="4" />
-              <rect x="-32" y="-4" width="60" height="6" fill="#33363a" />
-              {repeat(20, (i) => (
-                <path key={i} d={`M${-28 + i * 2.8} -4v3`} stroke="#c1a05f" />
-              ))}
-              {io?.dp === "connected" && <LED x={30} y={30} color="#3cea8a" />}
-            </>,
-          )}
-          {hit(
-            "SIM-1",
-            486,
-            304,
-            65,
-            72,
-            <>
-              <text y="-20" fontSize="11">
-                SIM-1
-              </text>
-              <rect x="-28" y="-4" width="56" height="8" fill="#050506" stroke="#4a4b4d" />
-              <path d="M-24 -2H24" stroke="#111" />
-            </>,
-          )}
-          {[false, true].map((blue) => {
-            const x = blue ? 744 : 562;
-            return (
-              <g key={x}>
-                <path
-                  d={`M${x - 13} 284h25l-4 -3m4 3l-4 3m-12 -3l5 -5h5m-6 5l5 5h5`}
-                  fill="none"
-                  stroke="#f3f4f6"
-                  strokeWidth="1.8"
-                />
-                <circle cx={x - 13} cy="284" r="3" />
-                {[0, 1].map((i) =>
-                  hit(
-                    `USB ${blue ? 3 : 2}.0 #${i + 1}`,
-                    x,
-                    316 + i * 36,
-                    82,
-                    36,
-                    <USB blue={blue} active={(blue ? io?.usb3Slots : io?.usb2Slots)?.[i]?.state === "connected"} />,
-                  ),
-                )}
-              </g>
-            );
-          })}
-          {hit(
-            "CONSOLE",
-            653,
-            326,
-            92,
-            80,
-            <>
-              <text y="-40" fontSize="13" letterSpacing="2">
-                CONSOLE
-              </text>
-              <g transform="scale(.96 .9)">
-                <Jack serial />
-              </g>
-            </>,
+          {/* Plain louvre grille keeps the faceplate balanced without inventing ports. */}
+          {repeat(5, (i) => (
+            <rect key={i} x={384 + i * 27} y="298" width="11" height="66" rx="5.5" fill="#111214" stroke="#2c2e31" />
+          ))}
+          <path
+            d="M613 284h25l-4 -3m4 3l-4 3m-12 -3l5 -5h5m-6 5l5 5h5"
+            fill="none"
+            stroke="#f3f4f6"
+            strokeWidth="1.8"
+          />
+          <circle cx="600" cy="284" r="3" fill="#f4f5f6" />
+          {[0, 1].map((i) =>
+            hit(
+              `USB 3.0 #${i + 1}`,
+              648,
+              316 + i * 36,
+              82,
+              36,
+              <USB blue active={io?.usb3Slots?.[i]?.state === "connected"} />,
+            ),
           )}
         </>
       ) : (
-        <>
-          {hit(
-            "DC-12V",
-            powerJack.x,
-            powerJack.y,
-            65,
-            88,
+        (() => {
+          const { powerX, jacks } = rearLayout(chassisEthernetIds(ports));
+          return (
             <>
-              <text y="-40">DC-12V</text>
-              <circle r="22" fill="url(#bk-jack)" stroke="#121316" strokeWidth="3" />
-              <circle r="17" fill="url(#bk-cavity)" />
-              <circle r="5" fill="url(#bk-gold)" />
-              <path d="M-12 9L-6 15M10 11L13 7" stroke="#bcbfc4" strokeWidth="3" />
-            </>,
-          )}
-          {rearKeys.slice(1).map((id, i) =>
-            hit(
-              id,
-              jackX(i),
-              jackY,
-              91,
-              83,
-              <>
-                <text y="-46">{id}</text>
-                <Jack port={ports.find((p) => p.id === id)} still={still} />
-              </>,
-            ),
-          )}
-          <use href="#bk-screw" transform="translate(682 387) rotate(-13) scale(1.14)" />
-        </>
+              {hit(
+                "DC-12V",
+                powerX,
+                326,
+                65,
+                88,
+                <>
+                  <text y="-40">DC-12V</text>
+                  <circle r="22" fill="url(#bk-jack)" stroke="#121316" strokeWidth="3" />
+                  <circle r="17" fill="url(#bk-cavity)" />
+                  <circle r="5" fill="url(#bk-gold)" />
+                  <path d="M-12 9L-6 15M10 11L13 7" stroke="#bcbfc4" strokeWidth="3" />
+                </>,
+              )}
+              {jacks.map(({ id, x }) =>
+                hit(
+                  id,
+                  x,
+                  jackY,
+                  91,
+                  83,
+                  <>
+                    <text y="-46">{id}</text>
+                    <Jack port={ports.find((p) => p.id.toUpperCase() === id)} still={still} />
+                  </>,
+                ),
+              )}
+              <use href="#bk-screw" transform="translate(682 387) rotate(-13) scale(1.14)" />
+            </>
+          );
+        })()
       )}
       {[front ? 247 : 190, front ? 680 : 777].map((x, i) => (
         <g key={x}>
@@ -599,6 +503,7 @@ export type ChassisProps = InteractiveChassisProps | StaticChassisProps;
 
 function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, ...props }: InteractiveChassisProps) {
   const { stage, body, controls } = useChassisOrbit(view, manual, onCamera, select);
+  const interactiveLayout = rearLayout(chassisEthernetIds(props.ports));
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const el = stage.current!;
@@ -622,8 +527,8 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, .
       <div className="bk-orbit" ref={body} aria-hidden="true">
         <div className="bk-shadow" style={shadowStyle} />
         <SideRails />
-        <ChassisLead id="DC-12V" kind="dc" {...powerJack} spread={-37} plugged={props.online} />
-        {rearKeys.slice(1).map((id, index) => {
+        <ChassisLead id="DC-12V" kind="dc" x={interactiveLayout.powerX} y={326} spread={-37} plugged={props.online} />
+        {interactiveLayout.jacks.map(({ id, x }, index) => {
           const port = props.ports.find(p => p.id.toUpperCase() === id);
           const up = props.online && linked(port);
           return (
@@ -631,9 +536,9 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, .
               key={id}
               id={id}
               kind="rj45"
-              x={jackX(index)}
+              x={x}
               y={jackY - 4}
-              spread={(index - 2.5) * 10}
+              spread={(index - (interactiveLayout.jacks.length - 1) / 2) * (interactiveLayout.jacks.length > 2 ? 10 : 16)}
               plugged={up}
               isWan={port?.role === "WAN1"}
               rxMbps={up && port?.ratesValid ? port.rxMbps : undefined}
@@ -670,30 +575,33 @@ export function N150Chassis(props: ChassisProps) {
         <div className="bk-orbit" style={{ transform }}>
           <div className="bk-shadow" style={shadowStyle} />
           <SideRails />
-          {leads && (
-            <>
-              <ChassisLead id="DC-12V" kind="dc" {...powerJack} spread={-37} plugged={online} staticProject={staticProject} />
-              {rearKeys.slice(1).map((id, index) => {
-                const port = ports?.find(p => p.id.toUpperCase() === id);
-                const up = online && linked(port);
-                return (
-                  <ChassisLead
-                    key={id}
-                    id={id}
-                    kind="rj45"
-                    x={jackX(index)}
-                    y={jackY - 4}
-                    spread={(index - 2.5) * 10}
-                    plugged={up}
-                    isWan={port?.role === "WAN1"}
-                    rxMbps={up && port?.ratesValid ? port.rxMbps : undefined}
-                    txMbps={up && port?.ratesValid ? port.txMbps : undefined}
-                    staticProject={staticProject}
-                  />
-                );
-              })}
-            </>
-          )}
+          {leads && (() => {
+            const layout = rearLayout(chassisEthernetIds(ports));
+            return (
+              <>
+                <ChassisLead id="DC-12V" kind="dc" x={layout.powerX} y={326} spread={-37} plugged={online} staticProject={staticProject} />
+                {layout.jacks.map(({ id, x }, index) => {
+                  const port = ports?.find(p => p.id.toUpperCase() === id);
+                  const up = online && linked(port);
+                  return (
+                    <ChassisLead
+                      key={id}
+                      id={id}
+                      kind="rj45"
+                      x={x}
+                      y={jackY - 4}
+                      spread={(index - (layout.jacks.length - 1) / 2) * (layout.jacks.length > 2 ? 10 : 16)}
+                      plugged={up}
+                      isWan={id === "ETH0"}
+                      rxMbps={up && port?.ratesValid ? port.rxMbps : undefined}
+                      txMbps={up && port?.ratesValid ? port.txMbps : undefined}
+                      staticProject={staticProject}
+                    />
+                  );
+                })}
+              </>
+            );
+          })()}
           <svg viewBox="76 -52 808 610" className="bk-lid" data-face="top" style={lidStyle}>
             <Lid />
             <Rotor still />

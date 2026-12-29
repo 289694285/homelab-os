@@ -69,6 +69,15 @@ export function HardwareSpecsCard({
     },
   ];
 
+  const specRows: Array<[string, string]> = [
+    [tr("处理器"), snap.router.cpuModel || "—"],
+    ...(fan?.available ? ([[tr("温控芯片"), fan.chip || "—"]] as Array<[string, string]>) : []),
+    [tr("网卡阵列"), snap.router.nicModel || "—"],
+    ...(fan?.available && fan.autoStartC > 0 && fan.autoFullC > 0
+      ? ([[tr("温控阈值"), tr("{0}°C 起转 / {1}°C 满速", fan.autoStartC, fan.autoFullC)]] as Array<[string, string]>)
+      : []),
+  ];
+
   const usbDevByPort = new Map((io?.usbDevices ?? []).map((u) => [u.portLabel ?? "", u.name]));
   const frontIoItems = [
     ...(io?.usb3Slots ?? []).map((s) => ({
@@ -177,12 +186,7 @@ export function HardwareSpecsCard({
         </div>
 
         <dl className="grid grid-cols-1 gap-x-3 gap-y-2 text-[length:var(--u5-fs-sm)] min-[380px]:grid-cols-2 md:gap-x-6">
-          {[
-            [tr("处理器"), snap.router.cpuModel],
-            [tr("温控芯片"), fan?.chip || "ITE IT8784E"],
-            [tr("网卡阵列"), "Intel I226-V × 6"],
-            [tr("温控阈值"), fan ? tr("{0}°C 起转 / {1}°C 满速", fan.autoStartC, fan.autoFullC) : "40°C / 75°C"],
-          ].map(([label, value]) => (
+          {specRows.map(([label, value]) => (
             <div key={label} className="flex min-w-0 flex-col gap-1 border-b border-[var(--u5-hairline)] py-1.5 md:flex-row md:items-center md:justify-between md:gap-2">
               <dt className="shrink-0 text-[var(--u5-ink-3)]">{label}</dt>
               <dd className="u5-mono font-medium text-[var(--u5-ink)] [overflow-wrap:anywhere] md:truncate">{value}</dd>

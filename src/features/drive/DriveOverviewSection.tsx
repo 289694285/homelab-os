@@ -18,6 +18,10 @@ export function isSystemOverlayDrive(d: StorageDrive): boolean {
 }
 
 export function getDriveRootKey(d: StorageDrive): "nvme" | "sata" {
+  // The configured root key is independent of the physical interface: the
+  // primary/system volume is registered as "nvme" even on SATA/mSATA boards.
+  const id = d.id.toLowerCase();
+  if (id.startsWith("nvme") || d.mountPoint === "/overlay" || d.mountPoint === "/") return "nvme";
   const isSata = d.interface.toLowerCase().includes("sata") || d.mountPoint.includes("sata");
   return isSata ? "sata" : "nvme";
 }
@@ -250,7 +254,7 @@ export function MobileDriveSelector({
         const isStandby = d.state === "standby";
         const rootKey = getDriveRootKey(d);
         const isSelected = activeRoot === rootKey;
-        const isNvme = d.interface.toLowerCase().includes("nvme") || idx === 0;
+        const isNvme = d.interface.toLowerCase().includes("nvme");
         const shortUsed = fmtGb(d.usedGb);
         const shortTotal = fmtGb(d.totalGb);
         const shortModel = shortenDriveModel(d.model) || d.mountPoint || d.interface;
@@ -297,7 +301,7 @@ export function MobileDriveSelector({
 
             <div className="min-w-0">
               <div className={`truncate text-[length:var(--u5-fs-base)] font-semibold leading-tight ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                {isNvme ? "NVMe M.2" : 'SATA 2.5"'}
+                {isNvme ? "NVMe M.2" : "mSATA"}
               </div>
               <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]" title={d.model || d.mountPoint || d.interface}>
                 {shortModel}
@@ -359,8 +363,8 @@ export function DesktopDriveBayGrid({
         const hist = diskIoHistory[d.id] ?? { r: [], w: [] };
         const rootKey = getDriveRootKey(d);
         const isActiveUsage = usageRoot === rootKey;
-        const isNvme = d.interface.toLowerCase().includes("nvme") || idx === 0;
-        const slotLabel = isNvme ? tr("槽位 {0} / NVMe M.2", idx + 1) : tr("槽位 {0} / SATA 2.5\"", idx + 1);
+        const isNvme = d.interface.toLowerCase().includes("nvme");
+        const slotLabel = isNvme ? tr("NVMe M.2") : tr("mSATA");
         return (
           <div
             key={d.id}
@@ -486,7 +490,7 @@ export function DesktopDriveSlimSwitcher({
         const isStandby = d.state === "standby";
         const rootKey = getDriveRootKey(d);
         const isSelected = fileRoot === rootKey;
-        const isNvme = d.interface.toLowerCase().includes("nvme") || idx === 0;
+        const isNvme = d.interface.toLowerCase().includes("nvme");
         return (
           <button
             key={d.id}
@@ -514,7 +518,7 @@ export function DesktopDriveSlimSwitcher({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                    {isNvme ? tr("槽位 1 / NVMe M.2") : tr("槽位 2 / SATA 2.5\"")}
+                    {isNvme ? tr("NVMe M.2") : tr("mSATA")}
                   </span>
                   <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
                   <span

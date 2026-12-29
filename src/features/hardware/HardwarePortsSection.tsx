@@ -59,7 +59,7 @@ export function HardwarePortsSection({
 }) {
   const [chassisView, setChassisView] = useState<Perspective>("rear");
   const [chassisManual, setChassisManual] = useState(false);
-  const [selectedFrontPort, setSelectedFrontPort] = useState<string>("HDMI");
+  const [selectedFrontPort, setSelectedFrontPort] = useState<string>("Power");
 
   const peakUp = activePortChart.up.length > 0 ? Math.max(...activePortChart.up) : 0;
   const peakDown = activePortChart.down.length > 0 ? Math.max(...activePortChart.down) : 0;
@@ -73,10 +73,10 @@ export function HardwarePortsSection({
       {!compact && (
         <div className="flex flex-col gap-0.5">
           <span className="whitespace-nowrap text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">
-            BKHD H31XF-N150
+            {snap.router.model || tr("主路由网关")}
           </span>
           <div className="u5-mono truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-            {snap.router.cpuModel} / {snap.router.osVersion}
+            {[snap.router.cpuModel, snap.router.osVersion].filter(Boolean).join(" / ") || "—"}
           </div>
         </div>
       )}
@@ -113,7 +113,9 @@ export function HardwarePortsSection({
             />
           </div>
         ) : (
-          <div className="grid min-h-[84px] w-full grid-cols-6 items-center gap-1.5 lg:hidden" role="group" aria-label={tr("背面 6 口 2.5G 物理网口")}>
+          <div className="grid min-h-[84px] w-full items-center gap-1.5 lg:hidden" role="group"
+            style={{ gridTemplateColumns: `repeat(${Math.max(ports.length, 1)}, minmax(0, 1fr))` }}
+            aria-label={tr("{0} 口物理网口", ports.length || 2)}>
             {ports.map((p) => {
               const isSelected = activePort?.id === p.id;
               const up = p.status !== "down";

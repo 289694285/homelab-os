@@ -8,6 +8,7 @@ import {
 } from "../../components/v5/KubaiIcons";
 import { toggleAntiRandomMac, type DevicePolicyRecord } from "../../engine/policy6Api";
 import { HardwareGlyph } from "../../components/HardwareGlyph";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import { ToggleSwitch } from "../../components/ui/Primitives";
 import {
   DevicePolicyEditor,
@@ -59,7 +60,7 @@ function DevicePolicyRow({
       {entry.client.online ? (
         <span aria-label={tr("在线")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--u5-ok)]" />
       ) : (
-        <span className="shrink-0 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("离线")}</span>
+        <span className="shrink-0 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]"><OfflineTag /></span>
       )}
     </button>
   );
@@ -298,7 +299,7 @@ export function DevicePolicyTab({
                   )}
                 </div>
                 <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-                  {selectedEntry.mac} / {selectedEntry.client.ip} ({selectedEntry.client.online ? tr("在线") : tr("离线")})
+                  {selectedEntry.mac} / {selectedEntry.client.ip} ({selectedEntry.client.online ? tr("在线") : <OfflineTag />})
                   {inlineRuntime?.usedBytes != null ? tr(" / 已用 {0} GB", (inlineRuntime.usedBytes / 1e9).toFixed(2)) : ""}
                 </div>
               </div>
@@ -349,7 +350,7 @@ export function DevicePolicyTab({
                     ) : entry.client.online ? (
                       <span aria-label={tr("在线")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--u5-ok)]" />
                     ) : (
-                      <span className="shrink-0 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("离线")}</span>
+                      <span className="shrink-0 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]"><OfflineTag /></span>
                     )}
                   </button>
                 );

@@ -185,9 +185,40 @@ func stringOrDefault(v, fallback string) string {
 }
 
 type diskTargetSpec struct {
-	id, name, model, mount, dev, fs, role string
-	tempC                                 float64
-	state                                 string
+	id, name, model, iface, mount, dev, fs, role string
+	tempC                                         float64
+	state                                         string
+}
+
+// detectDiskTransport reports the bus the block device is actually attached to,
+// using the sysfs device path rather than guessing from mount names or slot order.
+func detectDiskTransport(base string) string {
+	if base == "" {
+		return ""
+	}
+	if strings.HasPrefix(base, "nvme") {
+		return "NVMe"
+	}
+	if strings.HasPrefix(base, "mmc") {
+		return "eMMC"
+	}
+	if real, err := filepath.EvalSymlinks("/sys/block/" + base); err == nil {
+		low := strings.ToLower(real)
+		switch {
+		case strings.Contains(low, "/nvme/"):
+			return "NVMe"
+		case strings.Contains(low, "/usb"):
+			return "USB"
+		case strings.Contains(low, "/ata"), strings.Contains(low, "/sata"):
+			return "SATA"
+		case strings.Contains(low, "/mmc"):
+			return "eMMC"
+		}
+	}
+	if strings.HasPrefix(base, "sd") || strings.HasPrefix(base, "hd") {
+		return "SATA"
+	}
+	return ""
 }
 
 func buildDiskTargets(site *config.SiteConfig, nvmeTemp, sataTemp float64, sataState string) []diskTargetSpec {
@@ -202,27 +233,34 @@ func buildDiskTargets(site *config.SiteConfig, nvmeTemp, sataTemp float64, sataS
 	ovlDev := site.OverlayBlockDevice()
 	priBase := config.BlockBaseName(priDev)
 	secBase := config.BlockBaseName(secDev)
+	ovlBase := config.BlockBaseName(ovlDev)
 	nvmeModel := readBlockModel(priBase, "NVMe SSD")
 	sataModel := readBlockModel(secBase, "SATA Drive")
+	priIface := detectDiskTransport(priBase)
+	secIface := detectDiskTransport(secBase)
+	ovlIface := detectDiskTransport(ovlBase)
 
 	var targets []diskTargetSpec
 	if priMount != "" {
 		targets = append(targets, diskTargetSpec{
-			id: "nvme-docker", name: stringOrDefault(site.StorageMounts.PrimaryLabel, "主应用数据盘"), model: nvmeModel,
+			id: "nvme-docker", name: stringOrDefault(site.StorageMounts.PrimaryLabel, "主应用数据盘"), model: nvmeModel, iface: priIface,
 			mount: priMount, dev: priDev, fs: stringOrDefault(site.StorageMounts.PrimaryFS, "ext4"),
 			role: site.StorageMounts.PrimaryRole, tempC: nvmeTemp, state: "active",
 		})
 	}
 	if secMount != "" {
 		targets = append(targets, diskTargetSpec{
-			id: "sata-data", name: stringOrDefault(site.StorageMounts.SecondaryLabel, "辅助数据盘"), model: sataModel,
+			id: "sata-data", name: stringOrDefault(site.StorageMounts.SecondaryLabel, "辅助数据盘"), model: sataModel, iface: secIface,
 			mount: secMount, dev: secDev, fs: stringOrDefault(site.StorageMounts.SecondaryFS, "exFAT"),
 			role: site.StorageMounts.SecondaryRole, tempC: sataTemp, state: sataState,
 		})
 	}
-	if ovlMount != "" {
+	// Overlay often lives on the same block device + mount as the primary
+	// volume; do not report it as a second physical drive.
+	sameAsPrimary := ovlBase != "" && ovlBase == priBase && (ovlMount == priMount || ovlDev == priDev)
+	if ovlMount != "" && !sameAsPrimary {
 		targets = append(targets, diskTargetSpec{
-			id: "nvme-overlay", name: stringOrDefault(site.StorageMounts.OverlayLabel, "系统 Overlay"), model: nvmeModel,
+			id: "nvme-overlay", name: stringOrDefault(site.StorageMounts.OverlayLabel, "系统 Overlay"), model: nvmeModel, iface: ovlIface,
 			mount: ovlMount, dev: ovlDev, fs: stringOrDefault(site.StorageMounts.OverlayFS, "ext4"),
 			role: site.StorageMounts.OverlayRole, tempC: nvmeTemp, state: "active",
 		})
@@ -285,6 +323,7 @@ func ReadDisks(site *config.SiteConfig, sataState string, sataLastIO time.Time, 
 			ID:         t.id,
 			Name:       t.name,
 			Model:      t.model,
+			Interface:  t.iface,
 			Mount:      t.mount,
 			Device:     t.dev,
 			Filesystem: t.fs,

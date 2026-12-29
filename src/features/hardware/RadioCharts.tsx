@@ -95,9 +95,11 @@ export function GaussianSpectrumSvg({
   const ourLabel = compact
     ? `CH ${active.channel} (${active.widthMhz ? `${active.widthMhz}M` : fmtFreqGhz(active.freqGhz)})`
     : `${active.ssid || active.iface} CH ${active.channel} (${fmtFreqGhz(active.freqGhz)})`;
-  const nbrLabel = compact
-    ? tr("邻居 {0} 个 ({1} dBm)", nbrCount, nbrDbm)
-    : tr("邻居 AP ({0} 个 / {1} dBm)", nbrCount, nbrDbm);
+  const nbrLabel = active.obssUtilPct && active.obssUtilPct > 0
+    ? tr("同频占用 {0}%", active.obssUtilPct)
+    : compact
+      ? tr("邻居 {0} 个 ({1} dBm)", nbrCount, nbrDbm)
+      : tr("邻居 AP ({0} 个 / {1} dBm)", nbrCount, nbrDbm);
 
   const clampLabelX = (cx: number, halfSpan: number) =>
     Math.min(W - padR - halfSpan, Math.max(padL + halfSpan, cx));

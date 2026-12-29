@@ -26,6 +26,8 @@ type RadioHistoryPoint struct {
 	Noise24g     int    `json:"noise24g"`
 	CoChan5g     int    `json:"coChan5g"`
 	CoChan24g    int    `json:"coChan24g"`
+	Obss5g       int    `json:"obss5g"`
+	Obss24g      int    `json:"obss24g"`
 	Neighbors5g  int    `json:"neighbors5g"`
 	Neighbors24g int    `json:"neighbors24g"`
 	Clients5g    int    `json:"clients5g"`
@@ -61,6 +63,34 @@ type RadioHistoryStore struct {
 func NewRadioHistoryStore(dataDir string) *RadioHistoryStore {
 	s := &RadioHistoryStore{
 		path:   filepath.Join(dataDir, "radio-history.json"),
+		points: make([]RadioHistoryPoint, 0, 64),
+	}
+	s.load()
+	return s
+}
+
+// radioHistoryFileKey sanitizes an AP id for use in a per-AP history file name.
+func radioHistoryFileKey(name string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "ap"
+	}
+	return b.String()
+}
+
+// NewRadioHistoryStoreForAP initializes a per-AP 24h radio history store backed
+// by dataDir/radio-history-<ap>.json so each AP keeps its own RF/SNR trend.
+func NewRadioHistoryStoreForAP(dataDir, apID string) *RadioHistoryStore {
+	s := &RadioHistoryStore{
+		path:   filepath.Join(dataDir, "radio-history-"+radioHistoryFileKey(apID)+".json"),
 		points: make([]RadioHistoryPoint, 0, 64),
 	}
 	s.load()
@@ -173,12 +203,18 @@ func (s *RadioHistoryStore) Record(now time.Time, radios []model.RadioTelemetry,
 			}
 			pt.CoChan5g = r.CoChannelExternal
 			pt.Neighbors5g = r.StrongNeighbors
+			if r.ObssUtilPct > 0 {
+				pt.Obss5g = r.ObssUtilPct
+			}
 			pt.Clients5g += r.ClientsCount
 		} else if r.Band == "2.4 GHz" {
 			if pt.Noise24g == 0 && r.NoiseFloorDbm < 0 {
 				pt.Noise24g = r.NoiseFloorDbm
 				pt.CoChan24g = r.CoChannelExternal
 				pt.Neighbors24g = r.StrongNeighbors
+			}
+			if r.ObssUtilPct > pt.Obss24g {
+				pt.Obss24g = r.ObssUtilPct
 			}
 			pt.Clients24g += r.ClientsCount
 		}

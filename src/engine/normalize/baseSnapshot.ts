@@ -175,6 +175,9 @@ export interface LiveTelemetryPayload {
   }>;
   system: {
     host: string;
+    model?: string;
+    cpuModel?: string;
+    nicModel?: string;
     osVersion: string;
     kernelVersion?: string;
     cpuPct?: number;
@@ -234,6 +237,9 @@ export interface LiveTelemetryPayload {
     hostname: string;
     alias?: string;
     model?: string;
+    mdnsModel?: string;
+    mdnsService?: string;
+    mdnsName?: string;
     fixedIp?: boolean;
     online: boolean;
     iface?: string;
@@ -454,8 +460,8 @@ export function createLiveBaseSnapshot(): NetworkSnapshot {
     wanOnline: false,
     scenario: "normal",
     router: {
-      model: "BKHD H31XF-N150",
-      cpuModel: "Intel N150 (4C / 4T)",
+      model: "",
+      cpuModel: "",
       osVersion: "OpenWrt",
       kernelVersion: "",
       gatewayIp: inferGatewayIp(),

@@ -41,6 +41,7 @@ var (
 	ErrDisabled         = errors.New("鉴权未启用或配置异常")
 	ErrWrongPassword    = errors.New("当前密码错误")
 	ErrConflict         = errors.New("鉴权配置已被并发修改，请重试")
+	ErrAlreadySetup     = errors.New("管理密码已设置")
 )
 
 type WhitelistEntry struct {
@@ -492,6 +493,59 @@ func (m *Manager) ChangePassword(currentPassword, newPassword string) error {
 	return m.writeConfigLocked(cfg)
 }
 
+// SetupPassword creates auth.json with an initial admin password. It is only
+// allowed while no auth config exists, so a configured (or corrupt) router can
+// never be reset from the console without knowing the current password.
+func (m *Manager) SetupPassword(newPassword string) error {
+	if m == nil {
+		return ErrUnavailable
+	}
+	if strings.TrimSpace(newPassword) == "" {
+		return ErrEmptyPassword
+	}
+	if len(newPassword) < 8 {
+		return ErrPasswordTooShort
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.path == "" {
+		return ErrUnavailable
+	}
+	if _, err := os.Stat(m.path); err == nil {
+		return ErrAlreadySetup
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	cfg, err := BuildConfig(newPassword, nil)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	if err := os.MkdirAll(filepath.Dir(m.path), 0o755); err != nil {
+		return err
+	}
+	if err := sysx.Replace(m.path, data, 0o600, true); err != nil {
+		return err
+	}
+	parsed, err := ParseConfigBytes(data)
+	if err != nil {
+		return err
+	}
+	m.cfg = parsed
+	m.hasFile = true
+	m.missingReported = false
+	m.lastChecked = time.Now()
+	if fi, statErr := os.Stat(m.path); statErr == nil {
+		m.lastModTime = fi.ModTime()
+		m.lastSize = fi.Size()
+	}
+	return nil
+}
+
 func (m *Manager) VerifyPassword(cfg *ParsedConfig, password string) bool {
 	if cfg == nil || !cfg.enabled || cfg.failClosed || len(cfg.hash) == 0 || password == "" {
 		return false
@@ -549,6 +603,60 @@ func BuildConfig(password string, whitelist []WhitelistEntry) (Config, error) {
 // RunInitCLI reads the password from stdin and atomically writes auth.json (0600).
 func RunInitCLI(outPath string, whitelistSpec string) error {
 	return RunInitFromReader(os.Stdin, outPath, whitelistSpec)
+}
+
+// RunSetPasswordFromReader reads a new admin password from r, validates it and
+// atomically rewrites auth.json (0600). Existing whitelist entries, session
+// TTLs and the nginx proxy secret are preserved; the session secret and version
+// are rotated so every previously signed-in console session and machine token
+// becomes invalid. Used by the LuCI "管理密码" page via local root execution.
+func RunSetPasswordFromReader(r io.Reader, outPath string) error {
+	rawPass, err := io.ReadAll(io.LimitReader(r, 4096))
+	if err != nil {
+		return err
+	}
+	password := strings.TrimRight(string(rawPass), "\r\n")
+	if strings.TrimSpace(password) == "" {
+		return ErrEmptyPassword
+	}
+	if len(password) < 8 {
+		return ErrPasswordTooShort
+	}
+	var prev Config
+	prevRaw, readErr := os.ReadFile(outPath)
+	hasPrev := readErr == nil && json.Unmarshal(prevRaw, &prev) == nil
+	var entries []WhitelistEntry
+	if hasPrev {
+		entries = prev.WhitelistMACs
+	}
+	cfg, err := BuildConfig(password, entries)
+	if err != nil {
+		return err
+	}
+	if hasPrev {
+		// Keep the nginx X-HL-Proxy secret so trusted client IP forwarding keeps
+		// working after a password reset.
+		if strings.TrimSpace(prev.ProxySecretHex) != "" {
+			cfg.ProxySecretHex = strings.TrimSpace(prev.ProxySecretHex)
+		}
+		if len(prev.WhitelistTailscaleIPs) > 0 {
+			cfg.WhitelistTailscaleIPs = prev.WhitelistTailscaleIPs
+		}
+		cfg.SessionTTLHours = prev.SessionTTLHours
+		cfg.WhitelistSessionTTLHours = prev.WhitelistSessionTTLHours
+		if prev.SessionVersion >= 0 {
+			cfg.SessionVersion = prev.SessionVersion + 1
+		}
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return err
+	}
+	return sysx.Replace(outPath, data, 0o600, true)
 }
 
 // RunInitFromReader reads the password from r and atomically writes auth.json (0600).

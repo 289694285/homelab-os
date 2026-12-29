@@ -2,6 +2,7 @@ import { tr, trServer } from "../../i18n/index.ts";
 import React, { useEffect, useState } from "react";
 import { useDeferPageUpdate } from "../../engine/pageUpdate.ts";
 import { IconArrowUpRight as ArrowUpRight, IconRefresh as RefreshCw } from "../../components/v5/KubaiIcons";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import type { NetworkSnapshot } from "../../types/network";
 import type { ThemePreference } from "../../utils/theme";
 import { fetchZoneFirewall, type ZoneFirewallRule } from "../../engine/policy6Api";
@@ -21,12 +22,14 @@ import { ExposurePanel } from "../../components/gateway/ExposurePanel";
 import { NotifyPanel } from "../../components/gateway/NotifyPanel";
 import { DhcpLedgerPanel } from "../../components/gateway/DhcpLedgerPanel";
 import { WanEventsPanel } from "../../components/gateway/WanEventsPanel";
+import { WanAddrToggle, maskWanAddr } from "../overview/OverviewWanSection";
 import { DnsObservePanel } from "../../components/observe/DnsObservePanel";
 import { errorText, getJSON, postJSON } from "../../components/tools/toolsApi";
 import { CapsuleSeg, OutlineSeg } from "../../components/v5/UniFiPrimitives";
 import { PRODUCT } from "../../lib/version";
 import { LanguageSetting } from "./LanguageSetting";
 import { AiAccessPanel } from "../../components/settings/AiAccessPanel";
+import { PasswordPanel } from "../../components/settings/PasswordPanel";
 import { fmtKernel, type OtaStatus, type SettingKey } from "./SettingsNavConfig";
 
 interface SettingsSectionBodyProps {
@@ -305,11 +308,19 @@ export function SettingsSectionBody({
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--u5-ink-3)]">{tr("公网 IPv4")}</span>
-              <span className="u5-mono font-medium text-[var(--u5-ink)]">{snap.router.wanIp || "—"}</span>
+              <WanAddrToggle
+                value={snap.router.wanIp || ""}
+                mask={maskWanAddr(snap.router.wanIp || "")}
+                className="u5-mono font-medium text-[var(--u5-ink)]"
+              />
             </div>
             <div className="flex flex-col justify-between gap-1 [overflow-wrap:anywhere] md:flex-row">
               <span className="text-[var(--u5-ink-3)]">{tr("IPv6 前缀")}</span>
-              <span className="u5-mono font-medium text-[var(--u5-ink)]">{snap.router.wanAddress?.ipv6Prefix || "—"}</span>
+              <WanAddrToggle
+                value={snap.router.wanAddress?.ipv6Prefix || ""}
+                mask={maskWanAddr(snap.router.wanAddress?.ipv6Prefix || "")}
+                className="u5-mono font-medium text-[var(--u5-ink)]"
+              />
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--u5-ink-3)]">{tr("当前拨号状态")}</span>
@@ -378,7 +389,7 @@ export function SettingsSectionBody({
                 : "bg-[var(--u5-subtle)] text-[var(--u5-ink-3)]"
             }`}
           >
-            {snap.tailscale.online ? tr("在线托管中") : tr("离线")}
+            {snap.tailscale.online ? tr("在线托管中") : <OfflineTag />}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-x-8 gap-y-3 py-1 text-[length:var(--u5-fs-sm)] sm:grid-cols-2">
@@ -415,6 +426,8 @@ export function SettingsSectionBody({
   if (active === "crontab") return <>{crontabSlot}</>;
 
   if (active === "ai") return <AiAccessPanel clients={snap.clients} compact={compact} />;
+
+  if (active === "password") return <PasswordPanel />;
 
   return (
     <div className="flex w-full max-w-[960px] flex-col gap-4 lg:gap-6">

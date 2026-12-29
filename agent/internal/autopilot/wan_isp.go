@@ -199,6 +199,29 @@ func ResolveWanISP(
 			}
 		}
 	}
+	if gotISP == "" && gotOrg == "" && gotAS == "" {
+		// ipwho.is / rdap.apnic.net can be unreachable on some lines (DNS or
+		// transparent-proxy resets); ip-api.com is a plain-HTTP fallback.
+		apiURL := "http://ip-api.com/json/" + url.PathEscape(wanIP) + "?lang=zh-CN&fields=status,country,isp,org,as,query"
+		if req3, err3 := http.NewRequestWithContext(reqCtx, http.MethodGet, apiURL, nil); err3 == nil {
+			if resp3, err3 := secureClient.Do(req3); err3 == nil {
+				defer resp3.Body.Close()
+				if resp3.StatusCode == http.StatusOK {
+					var r3 struct {
+						Status string `json:"status"`
+						ISP    string `json:"isp"`
+						Org    string `json:"org"`
+						AS     string `json:"as"`
+					}
+					if json.NewDecoder(io.LimitReader(resp3.Body, 64*1024)).Decode(&r3) == nil && (r3.Status == "success" || r3.ISP != "" || r3.Org != "") {
+						gotISP = r3.ISP
+						gotOrg = r3.Org
+						gotAS = r3.AS
+					}
+				}
+			}
+		}
+	}
 
 	if gotISP == "" && gotOrg == "" && gotAS == "" {
 		return "", "", ""

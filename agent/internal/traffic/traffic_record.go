@@ -198,7 +198,7 @@ func buildLiveConnSummary(payload ConnectionSnapshot, directFlows []DirectFlowEn
 		if len(conn.Chains) > 0 {
 			egress = conn.Chains[0]
 		}
-		isProxy := egress != "" && egress != "DIRECT" && egress != "REJECT" && egress != "REJECT-DROP"
+		isProxy := isMihomoProxyEgress(egress)
 		bytesTotal := float64(conn.Download + conn.Upload)
 		if isProxy {
 			summary.ProxyBytes += bytesTotal
@@ -343,7 +343,7 @@ func (tc *Collector) recordMihomoConnsLocked(payload ConnectionSnapshot, baselin
 			}
 			chainLabel = strings.Join(rev, " → ")
 		}
-		isProxy := egress != "" && egress != "DIRECT" && egress != "REJECT" && egress != "REJECT-DROP"
+		isProxy := isMihomoProxyEgress(egress)
 		host := strings.TrimSpace(conn.Metadata.Host)
 		dstIP := strings.TrimSpace(conn.Metadata.DestinationIP)
 		if host == "" {
@@ -429,7 +429,7 @@ func accountMihomoRouteTotals(bk *TrafficMinuteBucket, tick *trafficTickState, c
 	bk.DirectUp += dUp
 	// Preserve the existing minute accounting. Only explicit DIRECT
 	// connections and measured gateway bypasses belong in live direct rates.
-	if len(conn.Chains) > 0 && egress == "DIRECT" {
+	if len(conn.Chains) > 0 && isDirectEgress(egress) {
 		bk.Countries.add(conn.country, CountryStat{Direct: dDown + dUp, Down: dDown, Up: dUp, Conns: uint64(inc)})
 		if conn.country != "" {
 			tick.countryActive[conn.country]++

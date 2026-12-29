@@ -65,10 +65,16 @@ function RearPorts({ ports, active, select, downstream }: {
   select: (id: string) => void;
   downstream?: Record<string, NetworkSnapshot["clients"]>;
 }) {
+  // Show the ports the gateway actually reports; fall back to a dual-NIC panel.
+  const ids = ports.length
+    ? Array.from(new Set(ports.map((p) => p.id.toUpperCase()))).filter((id) => /^ETH\d+$/.test(id))
+    : [];
+  const shown = ids.length ? ids : ["ETH0", "ETH1"];
   return (
-    <div className="bk-ports" role="group" aria-label={tr("以太网端口")}>
-      {rearKeys.slice(1).map(id => {
-        const port = ports.find(p => p.id === id);
+    <div className="bk-ports" role="group" aria-label={tr("以太网端口")}
+      style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
+      {shown.map(id => {
+        const port = ports.find(p => p.id.toUpperCase() === id);
         const up = isUp(port);
         const link = up ? speed(port?.speedMbps) : port ? tr("未连接") : "—";
         const measured = up && port?.ratesValid && port.rxMbps != null && port.txMbps != null;
@@ -246,7 +252,8 @@ export function FrontPorts({active,select,io,artPrefix}: {
   active: string; select: (id: string) => void; io?: HardwareIOTelemetry; artPrefix: string;
 }) {
   return (
-    <div className="bk-front" role="group" aria-label={tr("正面接口")}>
+    <div className="bk-front" role="group" aria-label={tr("正面接口")}
+      style={{ gridTemplateColumns: `repeat(${Math.min(frontKeys.length, 4)}, minmax(0, 1fr))` }}>
       {frontKeys.map((id, i) => {
         const label = frontLabels[id] ?? id.replace(/^USB (\d)\.0 #/, "USB$1-");
         const value = frontValue(id, io);
@@ -384,7 +391,7 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
         ? `${nvme && typeof nvme.tempC === "number" && nvme.tempC > 0 ? `${Math.round(nvme.tempC)}°C` : "—"} / ${sata?.state === "standby" ? tr("休眠") : sata && typeof sata.tempC === "number" && sata.tempC > 0 ? `${Math.round(sata.tempC)}°C` : "—"}`
         : "—",
     ],
-    ["chassis", tr("底壳 I/O"), !status ? tr("{0}/6 网口", upPortCount) : "—"],
+    ["chassis", tr("底壳 I/O"), !status ? tr("{0}/{1} 网口", upPortCount, ports.length || 2) : "—"],
   ];
   return (
     <div className="bk-twin">
@@ -392,9 +399,9 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
         <div className="bk-heading">
           <h3>
             <Cpu size={16} />
-            BKHD H31XF-N150
+            {router.model || tr("主路由网关")}
           </h3>
-          <span className={status ? "" : "bk-wide"}>{status || "Intel i226-V"}</span>
+          <span className={status ? "" : "bk-wide"}>{status || router.nicModel || ""}</span>
           {view === "rear" && !status && (
             <button type="button" className="bk-power" aria-label={tr("DC-12V 电源与 CPU 功耗")}
               aria-pressed={rear === "DC-12V"} onClick={() => setRear("DC-12V")}>

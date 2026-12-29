@@ -67,10 +67,80 @@ func DeviceRoot(out string, installedRouter bool) (bool, error) {
 	return false, fmt.Errorf("无法确认 br-lan 队列")
 }
 
-// Download reconciles the br-lan downstream HTB tree.
+// DownloadTable holds downstream rate limits enforced with nftables ingress
+// when the tc/HTB stack is not available on this router.
+const DownloadTable = "homelab_devices_dl"
+
+// tcMissing reports whether the error proves tc itself (or HTB support) is
+// absent on this router, as opposed to a policy rejection by an active queue.
+func tcMissing(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "executable file not found") ||
+		strings.Contains(s, "no such file") ||
+		strings.Contains(s, "not supported")
+}
+
+// DeviceNFTDownload renders the nftables script for downstream rate limits.
+// Ingress drops packets over the per-MAC byte bucket, which bounds download
+// throughput without requiring tc/HTB kernel modules.
+func DeviceNFTDownload(down map[string]int) string {
+	head := "table inet " + DownloadTable + "\ndelete table inet " + DownloadTable + "\n"
+	if len(down) == 0 {
+		return head
+	}
+	var b strings.Builder
+	b.WriteString(head + "table inet " + DownloadTable + " {\n")
+	b.WriteString(" chain ingress {\n  type filter hook ingress device \"br-lan\" priority 0; policy accept;\n")
+	for _, mac := range slices.Sorted(maps.Keys(down)) {
+		rate := int64(down[mac]) * 125000
+		fmt.Fprintf(&b, "  ether daddr %s limit rate over %d bytes/second burst %d bytes counter drop\n", mac, rate, max(int64(65536), rate/20))
+	}
+	b.WriteString(" }\n}\n")
+	return b.String()
+}
+
+func (run DeviceCommand) downloadNFT(ctx context.Context, down map[string]int) error {
+	if _, err := run(ctx, DeviceNFTDownload(down), "nft", "-f", "-"); err != nil {
+		return err
+	}
+	if len(down) == 0 {
+		tables, err := run(ctx, "", "nft", "list", "tables")
+		if err != nil {
+			return err
+		}
+		if strings.Contains(tables, "table inet "+DownloadTable+"\n") {
+			return fmt.Errorf("下行队列清除未确认")
+		}
+		return nil
+	}
+	return run.checkDownloadNFT(ctx, down)
+}
+
+func (run DeviceCommand) checkDownloadNFT(ctx context.Context, down map[string]int) error {
+	out, err := run(ctx, "", "nft", "list", "table", "inet", DownloadTable)
+	if err != nil {
+		return err
+	}
+	table := strings.ToUpper(out)
+	for mac := range down {
+		if !strings.Contains(table, "ETHER DADDR "+strings.ToUpper(mac)+" LIMIT RATE OVER ") {
+			return fmt.Errorf("下行规则回读失败")
+		}
+	}
+	return nil
+}
+
+// Download reconciles the br-lan downstream rate limits. It prefers the tc/HTB
+// tree and falls back to an nftables ingress chain when tc is unavailable.
 func (run DeviceCommand) Download(ctx context.Context, down map[string]int, existing map[string]DevicePolicyRecord, installedRouter bool) error {
 	root, err := run(ctx, "", "tc", "qdisc", "show", "dev", "br-lan")
 	if err != nil {
+		if tcMissing(err) {
+			return run.downloadNFT(ctx, down)
+		}
 		return err
 	}
 	own, err := DeviceRoot(root, installedRouter)
@@ -130,8 +200,14 @@ func (run DeviceCommand) Download(ctx context.Context, down map[string]int, exis
 	return errors.Join(err, delErr)
 }
 
-// CheckDownload verifies every configured downstream MAC filter is present in tc.
+// CheckDownload verifies every configured downstream rule is present.
 func (run DeviceCommand) CheckDownload(ctx context.Context, down map[string]int) error {
+	if _, err := run(ctx, "", "tc", "qdisc", "show", "dev", "br-lan"); err != nil {
+		if tcMissing(err) {
+			return run.checkDownloadNFT(ctx, down)
+		}
+		return err
+	}
 	filters, err := run(ctx, "", "tc", "filter", "show", "dev", "br-lan", "parent", "6a10:")
 	if err != nil {
 		return err

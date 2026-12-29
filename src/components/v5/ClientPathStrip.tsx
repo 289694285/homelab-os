@@ -4,6 +4,7 @@ import { wifiSignalTextClass } from "../../lib/signalTone";
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
 import { HardwareGlyph } from "../HardwareGlyph";
 import { IspCarrierLogo } from "../IspCarrierLogo";
+import { OfflineTag } from "./OfflineTag";
 import { carrierHopMs, fmtHop } from "../../features/clients/LatencyTest";
 
 interface ClientPathStripProps {
@@ -54,7 +55,7 @@ export function ClientPathStrip({ client, snap, compact }: ClientPathStripProps)
   const wanOffline = snap.wanOnline === false;
   const ispName = snap.router?.ispDisplay || snap.router?.ispName || tr("运营商 WAN");
   const wanPingMs = carrierHopMs(snap);
-  const wanPing = wanOffline ? tr("离线") : wanPingMs > 0 ? fmtHop(wanPingMs) : "—";
+  const wanPing = wanOffline ? <OfflineTag /> : wanPingMs > 0 ? fmtHop(wanPingMs) : "—";
   const wanLinkTone: "ok" | "muted" | "bad" = wanOffline ? "bad" : wanPingMs > 0 ? "ok" : "muted";
 
   const gwHost =
@@ -67,10 +68,10 @@ export function ClientPathStrip({ client, snap, compact }: ClientPathStripProps)
   const nodes: Array<{
     icon: (size: "sm" | "md") => React.ReactNode;
     title: string;
-    sub: string[];
+    sub: React.ReactNode[];
     /** Drawn dashed: this hop goes through the air. */
     airNext?: boolean;
-    linkNext?: string;
+    linkNext?: React.ReactNode;
     tone?: "ok" | "muted" | "bad";
     linkTone?: "ok" | "muted" | "bad";
     linkClass?: string;
@@ -112,7 +113,7 @@ export function ClientPathStrip({ client, snap, compact }: ClientPathStripProps)
     {
       icon: (size) => <IspCarrierLogo carrierId={snap.router?.ispCarrierId} size={size === "md" ? 40 : 30} />,
       title: ispName,
-      sub: [wanOffline ? tr("离线") : snap.router?.wanIp || tr("外网出口")],
+      sub: [wanOffline ? <OfflineTag /> : snap.router?.wanIp || tr("外网出口")],
       tone: wanOffline ? "bad" : "ok",
     },
   ];
@@ -176,7 +177,7 @@ export function ClientPathStrip({ client, snap, compact }: ClientPathStripProps)
                   {node.linkNext ? <HopLine hop={node} className={linkTone(node)} /> : <span className="flex-1" />}
                 </div>
                 <div className="u5-mono mt-0.5 flex flex-col items-center text-[length:var(--u5-fs-xs)] leading-[1.5] text-[var(--u5-ink-3)]" style={{ gridColumn: col, gridRow: 3 }}>
-                  {node.sub.filter(Boolean).map((line) => <span key={line} className="max-w-[124px] truncate lg:max-w-[220px]">{line}</span>)}
+                  {node.sub.filter(Boolean).map((line, lineIdx) => <span key={lineIdx} className="max-w-[124px] truncate lg:max-w-[220px]">{line}</span>)}
                 </div>
                 {node.linkNext && (
                   <div className={`mt-2 flex items-center ${linkTone(node)}`} style={{ gridColumn: col + 1, gridRow: 2 }}>

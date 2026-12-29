@@ -101,6 +101,10 @@ var auditedWrites = map[string][2]string{
 	"/api/v1/speed-history":                {"变更测速历史记录", "info"},
 	"/api/v1/recovery":                     {"配置变更恢复操作", "warn"},
 	"/api/v1/auth/password":                {"修改管理密码", "notice"},
+	"/api/v1/ap/login":                     {"登录 AP 账号", "info"},
+	"/api/v1/ap/logout":                    {"退出 AP 账号登录", "info"},
+	"/api/v1/ap/add":                       {"添加 AP 地址", "info"},
+	"/api/v1/ap/remove":                    {"移除 AP 地址", "info"},
 }
 
 type statusRecorder struct {

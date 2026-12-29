@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -98,43 +99,97 @@ func (h statusRoutes) handlePortsHistory(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, a.sub.portHistory.Snapshot())
 }
 
+func ruijieTargetLabel(target ruijieAPTarget) string {
+	if m := strings.TrimSpace(target.Model); m != "" {
+		return m
+	}
+	if n := strings.TrimSpace(target.Name); n != "" {
+		return n
+	}
+	return "锐捷 AP"
+}
+
 func (h statusRoutes) handleRadios(w http.ResponseWriter, r *http.Request) {
 	a := h.a
 	if r.Method != http.MethodGet {
 		writeAPIError(w, http.StatusMethodNotAllowed, httpx.CodeMethodNotAllowed, "method not allowed")
 		return
 	}
+	apID := strings.TrimSpace(r.URL.Query().Get("ap"))
+	var target ruijieAPTarget
+	hasTarget := false
+	if apID != "" {
+		target, hasTarget = ruijieFindTarget(apID)
+		if !hasTarget {
+			writeAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "未找到指定的 AP")
+			return
+		}
+	}
 	// Overview reads the last successful background sample only. Never
 	// query the AP or load radio history on behalf of a dashboard.
 	if r.URL.Query().Get("cached") == "1" {
 		radios := []RadioTelemetry{}
 		a.wireless.mu.Lock()
-		if time.Since(a.wireless.radiosSampled) < 10*time.Minute {
+		if hasTarget {
+			if target.Primary {
+				if time.Since(a.wireless.radiosSampled) < 10*time.Minute {
+					radios = append(radios, a.wireless.cachedRadios...)
+				}
+			} else if entry, ok := a.wireless.apRadios[target.ID]; ok && len(entry.Radios) > 0 && time.Since(entry.Sampled) < 10*time.Minute {
+				radios = append(radios, entry.Radios...)
+			}
+		} else if time.Since(a.wireless.radiosSampled) < 10*time.Minute {
 			radios = append(radios, a.wireless.cachedRadios...)
 		}
 		a.wireless.mu.Unlock()
-		writeJSON(w, map[string]any{"ok": len(radios) > 0, "radios": radios})
+		resp := map[string]any{"ok": len(radios) > 0, "radios": radios}
+		if hasTarget {
+			resp["apId"] = target.ID
+			resp["source"] = ruijieTargetLabel(target)
+		}
+		writeJSON(w, resp)
 		return
 	}
 	force := r.URL.Query().Get("refresh") == "1"
-	radios, updatedAt := a.refreshRadios(force)
+	var radios []RadioTelemetry
+	updatedAt := ""
+	if hasTarget {
+		radios, updatedAt = a.refreshRadiosForTarget(target, force)
+	} else {
+		radios, updatedAt = a.refreshRadios(force)
+	}
 	if radios == nil {
 		radios = []RadioTelemetry{}
 	}
-	var history []RadioHistoryPoint
-	if a.sub.radioHistory != nil {
+	history := []RadioHistoryPoint{}
+	if hasTarget {
+		if _, _, _, credsOK := ruijieCredsForTarget(target); credsOK {
+			history = a.apRadioHistorySnapshot(target.ID)
+			if target.Primary && len(history) == 0 && a.sub.radioHistory != nil {
+				history = a.sub.radioHistory.Snapshot()
+			}
+		}
+	} else if a.sub.radioHistory != nil {
 		history = a.sub.radioHistory.Snapshot()
 	}
 	if history == nil {
 		history = []RadioHistoryPoint{}
 	}
-	writeJSON(w, map[string]any{
+	source := a.siteConfig().PrimaryAPSourceLabel()
+	if hasTarget {
+		source = ruijieTargetLabel(target)
+	}
+	resp := map[string]any{
 		"ok":        len(radios) > 0,
-		"source":    a.siteConfig().PrimaryAPSourceLabel(),
+		"source":    source,
 		"updatedAt": updatedAt,
 		"radios":    radios,
 		"history":   history,
-	})
+	}
+	if hasTarget {
+		resp["apId"] = target.ID
+	}
+	writeJSON(w, resp)
 }
 
 func (h statusRoutes) handleTelemetry(w http.ResponseWriter, r *http.Request) {

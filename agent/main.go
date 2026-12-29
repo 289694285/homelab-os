@@ -39,7 +39,7 @@ func (g gzipResponseWriter) Unwrap() http.ResponseWriter { return g.ResponseWrit
 
 func init() {
 	time.Local = cstZone
-	if len(os.Args) >= 2 && (os.Args[1] == "--guardian" || os.Args[1] == "--wan-worker" || os.Args[1] == "--proxy-worker" || os.Args[1] == "--init-auth" || os.Args[1] == "--session-token") {
+	if len(os.Args) >= 2 && (os.Args[1] == "--guardian" || os.Args[1] == "--wan-worker" || os.Args[1] == "--proxy-worker" || os.Args[1] == "--init-auth" || os.Args[1] == "--set-password-file" || os.Args[1] == "--session-token") {
 		return
 	}
 	lanSpeedChunk = make([]byte, 1024*1024)
@@ -113,6 +113,7 @@ func shutdownAgent(srv *http.Server, agent *Agent) {
 	if agent.sub.radioHistory != nil {
 		agent.sub.radioHistory.Flush()
 	}
+	agent.flushAPRadioHistories()
 	if agent.sub.portHistory != nil {
 		agent.sub.portHistory.Flush()
 	}
@@ -157,6 +158,26 @@ func main() {
 		if err := runInitAuthCLI(*outPath, *whitelist); err != nil {
 			log.Fatalf("init-auth failed: %v", err)
 		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "--set-password-file" {
+		fs := flag.NewFlagSet("set-password-file", flag.ExitOnError)
+		inPath := fs.String("in", "", "File containing the new admin password")
+		outPath := fs.String("out", defaultInitAuthPath(), "auth.json path")
+		_ = fs.Parse(os.Args[2:])
+		if strings.TrimSpace(*inPath) == "" {
+			log.Fatal("set-password-file: --in is required")
+		}
+		f, err := os.Open(*inPath)
+		if err != nil {
+			log.Fatalf("set-password-file: %v", err)
+		}
+		err = auth.RunSetPasswordFromReader(f, *outPath)
+		_ = f.Close()
+		if err != nil {
+			log.Fatalf("set-password-file: %v", err)
+		}
+		fmt.Println("password updated")
 		return
 	}
 	if len(os.Args) >= 2 && os.Args[1] == "--session-token" {

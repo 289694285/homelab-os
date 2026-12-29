@@ -131,6 +131,11 @@ export function N150ExplodedView({
 }: Props) {
   const { nvme, sata } = findPrimaryDrives(storage);
   const upPorts = online ? ports.filter((p) => p.status.startsWith("up")) : [];
+  const ethIds = ports.length
+    ? Array.from(new Set(ports.map((p) => p.id.toUpperCase()))).filter((id) => /^ETH\d+$/.test(id))
+    : ["ETH0", "ETH1"];
+  const portCount = ethIds.length || 2;
+  const cpuShort = (router.cpuModel || "").replace(/\(.*\)/, "").trim().split(/\s+/).pop() || tr("SoC");
   const usb2Count = io ? io.usb2Slots.filter((s) => s.state === "connected").length : 0;
   const usb3Count = io ? io.usb3Slots.filter((s) => s.state === "connected").length : 0;
   const usbUsed = usb2Count + usb3Count;
@@ -196,17 +201,19 @@ export function N150ExplodedView({
     ? tr("等待遥测")
     : `${nvme ? `${fmtGb(nvme.usedGb).replace(/ GB$/, "")}/${fmtGb(nvme.totalGb).replace(/ GB$/, "G")}` : "—"} | ${sata ? `${fmtGb(sata.usedGb).replace(/ GB$/, "")}/${fmtGb(sata.totalGb).replace(/ GB$/, "G")}` : "—"}`;
 
-  const chassisSummary = !online ? "—" : tr("2.5G {0}/6 在线 / USB {1}/4", upPorts.length, usbUsed);
+  const chassisSummary = !online ? "—" : tr("网口 {0}/{1} 在线 / USB {2} 已插", upPorts.length, portCount, usbUsed);
   const chassisSub = !online
     ? tr("等待遥测")
-    : `HDMI ${io?.hdmi === "connected" ? tr("已连") : tr("空闲")} / DP ${io?.dp === "connected" ? tr("已连") : tr("空闲")}`;
+    : io?.hdmi || io?.dp
+      ? `HDMI ${io?.hdmi === "connected" ? tr("已连") : tr("空闲")} / DP ${io?.dp === "connected" ? tr("已连") : tr("空闲")}`
+      : router.nicModel || tr("物理网口");
 
   return (
     <svg
       className={`bk-drawing bk-exploded-svg ${exploded ? "is-exploded" : "is-collapsed"}`}
       viewBox="0 0 760 468"
       role="img"
-      aria-label={tr("BKHD H31XF-N150 内部硬件爆炸透视图")}
+      aria-label={tr("{0} 内部硬件爆炸透视图", router.model || tr("主路由网关"))}
     >
       <defs>
         <linearGradient id="ex-alu-top" x1="0" y1="0" x2="1" y2="1">
@@ -310,7 +317,7 @@ export function N150ExplodedView({
           return <circle key={idx} cx={cx} cy={cy} r="2.6" fill="#a88446" stroke="#3b2f18" strokeWidth="0.6" />;
         })}
 
-        {/* Rear faceplate along front-left edge (v = 1): DC-12V + 6x 2.5G RJ45 */}
+        {/* Rear faceplate along front-left edge (v = 1): DC-12V + the gateway's real RJ45 ports */}
         {(() => {
           const [dcX, dcY] = pt(0.09, 1, Y_CHASSIS + 11);
           return (
@@ -320,12 +327,14 @@ export function N150ExplodedView({
             </g>
           );
         })()}
-        {[0, 1, 2, 3, 4, 5].map((i) => {
-          const uA = 0.17 + i * 0.132;
-          const uB = uA + 0.106;
+        {ethIds.map((ethId, i) => {
+          const slot = 0.58 / portCount;
+          const width = Math.min(0.106, slot * 0.78);
+          const uA = 0.27 + i * slot + (slot - width) / 2;
+          const uB = uA + width;
           const p1 = pt(uA, 1, Y_CHASSIS + 5);
           const p2 = pt(uB, 1, Y_CHASSIS + 5);
-          const port = online ? ports.find((p) => p.id === `ETH${i}`) : undefined;
+          const port = online ? ports.find((p) => p.id.toUpperCase() === ethId) : undefined;
           const up = Boolean(port?.status.startsWith("up"));
           const is25g = port?.speedMbps && port.speedMbps >= 2500;
           const ledPos = pt(uA + 0.025, 1, Y_CHASSIS + 17);
@@ -526,7 +535,7 @@ export function N150ExplodedView({
         </g>
       </g>
 
-      {/* ==================== LAYER 2: MAINBOARD (N150 + DDR4 + VRM + 6x i226-V) ==================== */}
+      {/* ==================== LAYER 2: MAINBOARD (CPU + DDR4 + VRM + NIC ARRAY) ==================== */}
       <g
         className={`ex-layer ex-layer-board ${selected === "board" ? "is-selected" : ""}`}
         {...layerInteract("board", tr("核心主板与芯片层"))}
@@ -552,7 +561,7 @@ export function N150ExplodedView({
           return <line key={idx} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#273a54" strokeWidth="0.7" />;
         })}
 
-        {/* Intel N150 SoC Package + Metallic IHS */}
+        {/* CPU SoC package + metallic IHS */}
         <IsoSlab
           u1={0.34}
           v1={0.28}
@@ -572,7 +581,7 @@ export function N150ExplodedView({
             <g>
               <circle cx={cx - 18} cy={cy - 4} r="3.2" fill={thermalTone(cpuTemp)} />
               <text x={cx - 10} y={cy} className="ex-chip-label ex-chip-dark">
-                Intel N150
+                {cpuShort}
               </text>
               <text x={cx - 10} y={cy + 12} className="ex-chip-sub ex-chip-dark">
                 {online ? fmtTemp(cpuTemp) : "—"}
@@ -652,15 +661,17 @@ export function N150ExplodedView({
           );
         })()}
 
-        {/* 6x Intel i226-V 2.5GbE Controller Array along front-left edge */}
-        {[0, 1, 2, 3, 4, 5].map((i) => {
-          const uA = 0.14 + i * 0.132;
-          const port = online ? ports.find((p) => p.id === `ETH${i}`) : undefined;
+        {/* Ethernet controller array sized to the gateway's real port count */}
+        {ethIds.map((ethId, i) => {
+          const slot = 0.6 / portCount;
+          const width = Math.min(0.088, slot * 0.72);
+          const uA = 0.14 + i * slot + (slot - width) / 2;
+          const port = online ? ports.find((p) => p.id.toUpperCase() === ethId) : undefined;
           const up = Boolean(port?.status.startsWith("up"));
           return (
             <polygon
-              key={i}
-              points={isoRect(uA, 0.78, uA + 0.088, 0.89, Y_BOARD)}
+              key={ethId}
+              points={isoRect(uA, 0.78, uA + width, 0.89, Y_BOARD)}
               fill="#151c28"
               stroke={up ? "var(--u5-blue)" : "#3a4659"}
               strokeWidth={up ? "0.95" : "0.6"}
@@ -696,7 +707,7 @@ export function N150ExplodedView({
                   className={`ex-tag-bg ${selected === "board" ? "is-selected" : ""}`}
                 />
                 <text x="20" y={yTag - 9} className="ex-tag-title">
-                  {tr("N150 主板与内存")}
+                  {tr("{0} 主板与内存", cpuShort)}
                 </text>
                 <text x="20" y={yTag + 6} className="ex-tag-val">
                   {boardSummary}
@@ -871,7 +882,7 @@ export function ExplodedInspector({
     return (
       <div className="bk-inspector">
         <div className="bk-line">
-          <strong>{tr("核心主板 (Intel N150 + DDR4 + 6× i226-V)")}</strong>
+          <strong>{tr("核心主板 ({0} + {1})", (router.cpuModel || tr("SoC")).replace(/\(.*\)/, "").trim(), router.nicModel || tr("集成网卡"))}</strong>
           <span>
             CPU {fmtTemp(fan?.cpuPeciC ?? router.tempC)} / RAPL{" "}
             {router.cpuPowerW != null ? `${router.cpuPowerW.toFixed(1)} W` : "—"}
@@ -945,7 +956,7 @@ export function ExplodedInspector({
       <div className="bk-line">
         <strong>{tr("铝合金底壳与物理 I/O 骨架")}</strong>
         <span>
-          {tr("2.5G 网口 {0}/6 在线 / USB {1}/4 已插", upPorts.length, usbConnected)}
+          {tr("网口 {0}/{1} 在线 / USB {2} 已插", upPorts.length, Math.max(ports.length, 1), usbConnected)}
         </span>
       </div>
       <div className="bk-detail">
@@ -954,8 +965,9 @@ export function ExplodedInspector({
             ? upPorts.map((p) => `${p.id} (${fmtCompactRate(p.speedMbps)})`).join(" / ")
             : tr("无"))}
         </span>
-        <span>HDMI {io?.hdmi === "connected" ? tr("已连接") : tr("未连接")}</span>
-        <span>DP {io?.dp === "connected" ? tr("已连接") : tr("未连接")}</span>
+        {io?.hdmi && <span>HDMI {io.hdmi === "connected" ? tr("已连接") : tr("未连接")}</span>}
+        {io?.dp && <span>DP {io.dp === "connected" ? tr("已连接") : tr("未连接")}</span>}
+        {router.nicModel && <span>{router.nicModel}</span>}
       </div>
     </div>
   );

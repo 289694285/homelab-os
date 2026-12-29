@@ -239,9 +239,12 @@ func (fc *FanController) Read() *model.FanTelemetry {
 }
 
 func (fc *FanController) readLocked() *model.FanTelemetry {
+	cpuPowerW := CPUPowerW()
 	dir, chip := fc.resolveDirLocked()
 	if dir == "" {
-		return &model.FanTelemetry{Available: false}
+		// No IT87 super-I/O: still expose the ACPI thermal zone as board temp
+		// and the RAPL package power estimate.
+		return &model.FanTelemetry{Available: false, BoardTempC: readACPITempC(), CPUPowerW: cpuPowerW}
 	}
 
 	if !fc.guardianEnabled() {
@@ -251,7 +254,7 @@ func (fc *FanController) readLocked() *model.FanTelemetry {
 	pwm, okPWM := ReadSysfsInt(filepath.Join(dir, "pwm1"))
 	pwmEnable, okEnable := ReadSysfsInt(filepath.Join(dir, "pwm1_enable"))
 	if !okRPM || rpm < 0 || !okEnable || !okPWM || pwmEnable < 0 || pwmEnable > 2 {
-		return &model.FanTelemetry{Available: false}
+		return &model.FanTelemetry{Available: false, CPUPowerW: cpuPowerW}
 	}
 
 	t1, okT1 := ReadSysfsInt(filepath.Join(dir, "temp1_input"))
@@ -264,7 +267,7 @@ func (fc *FanController) readLocked() *model.FanTelemetry {
 	autoStartRaw, okAS := ReadSysfsInt(filepath.Join(dir, "pwm1_auto_start"))
 
 	if !okT1 || !okT2 || !okT3 || !okP1 || !okP1h || !okP2 || !okP3 || !okAS || t3 <= 0 {
-		return &model.FanTelemetry{Available: false}
+		return &model.FanTelemetry{Available: false, CPUPowerW: cpuPowerW}
 	}
 	startC, stopC, rampC, fullC := p1/1000, p1h/1000, p2/1000, p3/1000
 	startPct := int(math.Round(float64(autoStartRaw) * 100 / 255))
@@ -306,6 +309,7 @@ func (fc *FanController) readLocked() *model.FanTelemetry {
 		CPUPeciC:     cpuPeciC,
 		BoardTempC:   boardC,
 		VrmTempC:     vrmC,
+		CPUPowerW:    cpuPowerW,
 		AutoStartC:   startC,
 		AutoStopC:    stopC,
 		AutoRampC:    rampC,
@@ -463,4 +467,33 @@ func (fc *FanController) RestorePersisted() {
 	if _, err := fc.Apply(req, false); err != nil {
 		_, _ = fc.Apply(FanControlRequest{Mode: "auto"}, false)
 	}
+}
+
+// readACPITempC reads the ACPI thermal zone / hwmon sensor in Celsius (0 when absent).
+func readACPITempC() float64 {
+	if entries, err := os.ReadDir(DefaultHwmonRoot); err == nil {
+		for _, e := range entries {
+			if !strings.HasPrefix(e.Name(), "hwmon") {
+				continue
+			}
+			dir := filepath.Join(DefaultHwmonRoot, e.Name())
+			if strings.EqualFold(strings.TrimSpace(ReadTrim(filepath.Join(dir, "name"))), "acpitz") {
+				if v, ok := ReadSysfsInt(filepath.Join(dir, "temp1_input")); ok && v > 0 && v < 150000 {
+					return sysx.Round1(float64(v) / 1000.0)
+				}
+			}
+		}
+	}
+	zones, err := filepath.Glob("/sys/class/thermal/thermal_zone*")
+	if err != nil {
+		return 0
+	}
+	for _, zone := range zones {
+		if strings.EqualFold(strings.TrimSpace(ReadTrim(filepath.Join(zone, "type"))), "acpitz") {
+			if v, ok := ReadSysfsInt(filepath.Join(zone, "temp")); ok && v > 0 && v < 150000 {
+				return sysx.Round1(float64(v) / 1000.0)
+			}
+		}
+	}
+	return 0
 }

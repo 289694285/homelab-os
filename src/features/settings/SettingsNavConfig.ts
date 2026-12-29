@@ -16,6 +16,7 @@ import {
 
 export type SettingKey =
   | "firewall"
+  | "password"
   | "wan"
   | "lan"
   | "dns"
@@ -44,6 +45,7 @@ export interface OtaStatus {
 
 export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "firewall", label: tr("安全与区域防火墙"), icon: Shield },
+  { id: "password", label: tr("管理密码"), icon: KeyRound },
   { id: "wan", label: tr("外网宽带 WAN"), icon: Globe },
   { id: "lan", label: tr("局域网与 DHCP"), icon: Network },
   { id: "dns", label: tr("自定义 DNS"), icon: Sliders },
@@ -58,7 +60,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
 
 export const MOBILE_SETTING_GROUPS: Array<{ label: string; ids: SettingKey[] }> = [
   { label: tr("网络与接入"), ids: ["wan", "lan", "dns", "vpn"] },
-  { label: tr("安全与转发"), ids: ["firewall", "portforward", "ddns", "sqm"] },
+  { label: tr("安全与转发"), ids: ["firewall", "password", "portforward", "ddns", "sqm"] },
   { label: tr("运维与系统"), ids: ["crontab", "ai", "system"] },
 ];
 

@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -66,10 +67,21 @@ func NewWANClient(connections int, meter *TrafficMeter) *speedtest.Speedtest {
 	// A fresh manager per attempt isolates the counters, callbacks and handlers.
 	client := &speedtest.Speedtest{Manager: speedtest.NewDataManager()}
 	speedtest.WithDoer(&http.Client{Timeout: 15 * time.Second})(client)
-	cfg := &speedtest.UserConfig{PingMode: speedtest.HTTP, MaxConnections: connections}
-	client.NewUserConfig(cfg)
-	cfg.T.DialContext = meter.wrap(cfg.T.DialContext)
+	ConfigureWANClient(client, connections, nil, meter)
 	return client
+}
+
+// ConfigureWANClient (re)builds the client transport with optional location so
+// server discovery uses the measured client coordinates instead of the
+// speedtest.net edge guess, which can otherwise return nearby foreign servers.
+func ConfigureWANClient(client *speedtest.Speedtest, connections int, loc *speedtest.Location, meter *TrafficMeter) {
+	cfg := &speedtest.UserConfig{PingMode: speedtest.HTTP, MaxConnections: connections, Location: loc}
+	client.NewUserConfig(cfg)
+	baseDial := cfg.T.DialContext
+	if direct := newWANDirectDialContext(); direct != nil {
+		baseDial = direct
+	}
+	cfg.T.DialContext = meter.wrap(baseDial)
 }
 
 func isCampusSpeedServer(s *speedtest.Server) bool {
@@ -151,6 +163,11 @@ func testWANServer(output *json.Encoder, site config.SpeedTestConfig, meter *Tra
 	isp := ""
 	if user != nil {
 		isp = user.Isp
+		if lat, latErr := strconv.ParseFloat(user.Lat, 64); latErr == nil {
+			if lon, lonErr := strconv.ParseFloat(user.Lon, 64); lonErr == nil {
+				ConfigureWANClient(client, 0, &speedtest.Location{Lat: lat, Lon: lon}, meter)
+			}
+		}
 	}
 	timeout := 8 * time.Second
 	if auto {

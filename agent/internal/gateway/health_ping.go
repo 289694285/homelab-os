@@ -93,12 +93,13 @@ func MihomoDelayProbe(ctx context.Context, targetURL string, groups []string, mi
 		return 0, PingUnavailable
 	}
 	escapedTarget := url.QueryEscape(targetURL)
+	sawTimeout := false
 	for _, group := range groups {
 		if ctx.Err() != nil {
 			return 0, PingUnavailable
 		}
-		reqCtx, cancel := context.WithTimeout(ctx, 2400*time.Millisecond)
-		path := "/proxies/" + url.PathEscape(group) + "/delay?timeout=2000&url=" + escapedTarget
+		reqCtx, cancel := context.WithTimeout(ctx, 3400*time.Millisecond)
+		path := "/proxies/" + url.PathEscape(group) + "/delay?timeout=3000&url=" + escapedTarget
 		resp, err := mihomoReqCtx(reqCtx, http.MethodGet, path, nil)
 		if err != nil {
 			cancel()
@@ -132,11 +133,39 @@ func MihomoDelayProbe(ctx context.Context, targetURL string, groups []string, mi
 			resp.StatusCode == http.StatusRequestTimeout ||
 			resp.StatusCode == http.StatusServiceUnavailable ||
 			strings.Contains(strings.ToLower(string(body)), "timeout") {
-			return 0, PingTimeout
+			// One selected exit node can be filtered or slow; try the next
+			// configured group before declaring the probe lost.
+			sawTimeout = true
+			continue
 		}
 		return 0, PingUnavailable
 	}
+	if sawTimeout {
+		return 0, PingTimeout
+	}
 	return 0, PingUnavailable
+}
+
+// PingInterface resolves the WAN egress interface for ICMP latency probes.
+// Binding to WAN matters when a TUN proxy (sing-box/mihomo) takes the default
+// route: it answers ICMP locally, turning every overseas probe into ~1ms.
+// Empty or nil keeps the kernel default route.
+var PingInterface func() string
+
+func pingInterfaceName() string {
+	if PingInterface == nil {
+		return ""
+	}
+	name := strings.TrimSpace(PingInterface())
+	if name == "" || len(name) > 15 || strings.HasPrefix(name, "-") {
+		return ""
+	}
+	for _, r := range name {
+		if !(r == '-' || r == '_' || r == '.' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+			return ""
+		}
+	}
+	return name
 }
 
 func ICMPPing(ctx context.Context, host string) (float64, string) {
@@ -146,7 +175,12 @@ func ICMPPing(ctx context.Context, host string) (float64, string) {
 	}
 	c, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
-	cmd := sysx.Command(c, "ping", "-c", "1", "-W", "2", host)
+	args := []string{"-c", "1", "-W", "2"}
+	if iface := pingInterfaceName(); iface != "" {
+		args = append(args, "-I", iface)
+	}
+	args = append(args, host)
+	cmd := sysx.Command(c, "ping", args...)
 	out := &cappedBuffer{max: 8192, stop: cancel}
 	cmd.Stdout, cmd.Stderr = out, out
 	err := cmd.Run()

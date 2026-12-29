@@ -225,13 +225,20 @@ export function HardwareGlyph({
 
       case "switch":
         return (
-          <svg viewBox="0 0 48 48" className={productClass} aria-label={tr("交换机")}>
-            <path d="M9 17h30l5 7H4z" fill="#94a3b8" />
-            <rect x="4" y="23" width="40" height="13" rx="2.5" fill="#475569" stroke="#64748b" />
-            {[8, 14, 20, 26, 32].map((x) => (
-              <rect key={x} x={x} y="27.5" width="4.4" height="4.6" rx="0.8" fill="#101928" />
+          <svg viewBox="0 0 56 40" className="h-9 w-11 drop-shadow-[0_3px_5px_rgba(15,23,42,0.18)]" aria-label={tr("网络交换机")}>
+            <rect x="4" y="9" width="48" height="22" rx="3" fill="#1e293b" stroke="#475569" />
+            <rect x="7" y="12" width="42" height="2" rx="1" fill="#334155" />
+            {[11, 20, 29, 38, 47].map((x) => (
+              <g key={x}>
+                <rect x={x - 3.4} y="20" width="6.8" height="6.4" rx="0.9" fill="#0f172a" stroke="#94a3b8" strokeWidth="0.6" />
+                <rect x={x - 1.9} y="21.6" width="3.8" height="1.4" rx="0.3" fill="#cbd5e1" />
+                <rect x={x - 1.9} y="23.8" width="3.8" height="1.2" rx="0.3" fill="#64748b" />
+              </g>
             ))}
-            <circle cx="40" cy="29.8" r="1.4" fill="#10b981" />
+            <circle cx="11" cy="16.5" r="1" fill="#22c55e" />
+            <circle cx="15" cy="16.5" r="1" fill="#38bdf8" />
+            <circle cx="19" cy="16.5" r="1" fill="#22c55e" />
+            <circle cx="23" cy="16.5" r="1" fill="#64748b" />
           </svg>
         );
 
@@ -669,14 +676,38 @@ export function HardwareGlyph({
         );
 
       case "homepod":
+        // Apple HomePod mini: round acoustic-mesh body with a glowing Siri waveform on top.
         return (
-          <svg viewBox="0 0 44 48" className="h-10 w-9 drop-shadow-[0_3px_5px_rgba(15,23,42,0.16)]">
-            <rect x="10" y="9" width="24" height="31" rx="10" fill="#1e293b" stroke="#475569" strokeWidth="1" />
-            <ellipse cx="22" cy="12" rx="8" ry="2.5" fill="#0f172a" />
-            <ellipse cx="22" cy="12" rx="4.5" ry="1.3" fill="none" stroke="#ec4899" strokeWidth="1.2" opacity="0.85" />
-            <line x1="12" y1="19" x2="32" y2="19" stroke="#334155" strokeWidth="0.8" />
-            <line x1="12" y1="25" x2="32" y2="25" stroke="#334155" strokeWidth="0.8" />
-            <line x1="12" y1="31" x2="32" y2="31" stroke="#334155" strokeWidth="0.8" />
+          <svg viewBox="0 0 44 48" className="h-10 w-9 drop-shadow-[0_3px_5px_rgba(15,23,42,0.2)]" aria-label={tr("Apple HomePod")}>
+            <defs>
+              <linearGradient id="hgHomePodBody" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#3b4759" />
+                <stop offset="55%" stopColor="#1e293b" />
+                <stop offset="100%" stopColor="#0f172a" />
+              </linearGradient>
+              <linearGradient id="hgHomePodWave" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#38bdf8" />
+                <stop offset="55%" stopColor="#a78bfa" />
+                <stop offset="100%" stopColor="#f472b6" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M22 5.5c9.4 0 14.5 6.5 14.5 17 0 11.6-4.3 19.5-14.5 19.5S7.5 34.1 7.5 22.5c0-10.5 5.1-17 14.5-17Z"
+              fill="url(#hgHomePodBody)"
+              stroke="#475569"
+              strokeWidth="0.9"
+            />
+            {[15.5, 19.5, 23.5, 27.5, 31.5, 35.5].map((y) => (
+              <path key={y} d={`M11.6 ${y}h20.8`} stroke="#64748b" strokeOpacity="0.45" strokeWidth="0.9" />
+            ))}
+            <ellipse cx="22" cy="10.6" rx="7.8" ry="2.9" fill="#0b1220" stroke="#475569" strokeWidth="0.8" />
+            <path
+              d="M15.8 10.8c1.6-1.9 3.2-1.9 4.8 0s3.2 1.9 4.8 0 2.4-1.5 3.6-.5"
+              fill="none"
+              stroke="url(#hgHomePodWave)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
           </svg>
         );
 
@@ -834,13 +865,27 @@ export function HardwareGlyph({
         );
 
       case "pc-tower":
+        // Desktop PC: widescreen monitor + tower case
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-11 drop-shadow-[0_3px_5px_rgba(15,23,42,0.16)]">
-            <rect x="12" y="6" width="24" height="35" rx="3" fill="#1e293b" stroke="#475569" strokeWidth="1" />
-            <rect x="15" y="10" width="18" height="18" rx="1.5" fill="#0f172a" />
-            <circle cx="24" cy="19" r="5" fill="none" stroke="#38bdf8" strokeWidth="1.4" opacity="0.85" />
-            <rect x="16" y="32" width="16" height="2" rx="1" fill="#3b82f6" />
-            <circle cx="31" cy="37" r="1.3" fill="#22c55e" />
+          <svg viewBox="0 0 56 44" className="h-10 w-12 drop-shadow-[0_3px_5px_rgba(15,23,42,0.16)]" aria-label={tr("台式电脑")}>
+            <defs>
+              <linearGradient id="hgDesktopScreen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#1d4ed8" />
+                <stop offset="55%" stopColor="#0ea5e9" />
+                <stop offset="100%" stopColor="#38bdf8" />
+              </linearGradient>
+            </defs>
+            <rect x="2.5" y="6" width="34" height="23" rx="2.5" fill="#1e293b" stroke="#475569" strokeWidth="1.1" />
+            <rect x="5.5" y="9" width="28" height="17" rx="1.2" fill="url(#hgDesktopScreen)" />
+            <path d="M8 23 15 15l5 4 4-5 8 9Z" fill="#e0f2fe" opacity="0.35" />
+            <rect x="15.5" y="29" width="8" height="4.2" fill="#334155" />
+            <rect x="10" y="33" width="19" height="2.8" rx="1.4" fill="#475569" />
+            <rect x="40" y="5" width="13" height="31" rx="2.4" fill="#1e293b" stroke="#475569" strokeWidth="1.1" />
+            <rect x="42.2" y="8" width="8.6" height="2.2" rx="0.8" fill="#334155" />
+            <rect x="42.2" y="12" width="8.6" height="1.8" rx="0.7" fill="#334155" />
+            <circle cx="46.5" cy="26" r="3.4" fill="#0f172a" stroke="#64748b" strokeWidth="0.8" />
+            <circle cx="46.5" cy="26" r="1.2" fill="#38bdf8" opacity="0.8" />
+            <circle cx="50.2" cy="32.2" r="0.9" fill="#22c55e" />
           </svg>
         );
 
@@ -858,7 +903,7 @@ export function HardwareGlyph({
 
       /* ==================== SMART HOME & IOT APPLIANCES ==================== */
       case "camera":
-        // Smart PTZ Dome Security Camera (创米小白 / 华来摄像机)
+        // Smart PTZ Dome Security Camera (乐橙 / 创米小白 / 华来摄像机)
         return (
           <svg viewBox="0 0 44 48" className="h-10 w-10 drop-shadow-[0_3px_5px_rgba(15,23,42,0.14)]">
             <defs>
@@ -1364,6 +1409,37 @@ export function HardwareGlyph({
           </svg>
         );
 
+      case "xiaomi-gateway":
+        // Xiaomi Smart Home Hub: white rounded body with an orange MI badge.
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(249,115,22,0.18)]" aria-label={tr("小米智能网关")}>
+            <rect x="9" y="7" width="30" height="34" rx="6.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <rect x="20.5" y="10.5" width="7" height="1.8" rx="0.9" fill="#e2e8f0" />
+            <rect x="14.5" y="16.5" width="19" height="19" rx="5" fill="#ff6900" />
+            <path
+              d="M19 27.5v-4.4a2.3 2.3 0 0 1 4.6 0v4.4M23.6 23.1a2.3 2.3 0 0 1 4.6 0v4.4"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+            />
+            <circle cx="29.4" cy="20.6" r="1.15" fill="#ffffff" />
+            <circle cx="24" cy="37.4" r="1.2" fill="#22c55e" />
+          </svg>
+        );
+
+      case "aqara-hub":
+        // Aqara Hub M1S: white rounded cube with the green Aqara mark and status LED.
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(16,185,129,0.16)]" aria-label={tr("Aqara 智能网关")}>
+            <rect x="9" y="9" width="30" height="30" rx="7.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <path d="M24 14.5 17.4 29.4h3.3l1.5-3.4h3.6l1.5 3.4h3.3Z" fill="#10b981" />
+            <path d="M23.1 23.4h1.8l-.9-2.2Z" fill="#f8fafc" />
+            <circle cx="24" cy="33.6" r="1.25" fill="#10b981" />
+            <circle cx="24" cy="33.6" r="2.5" fill="none" stroke="#10b981" strokeWidth="0.7" opacity="0.35" />
+          </svg>
+        );
+
       case "smart-hub":
         // Tuya / Smart Home Gateway Hub (涂鸦智能家居网关)
         return (
@@ -1372,6 +1448,88 @@ export function HardwareGlyph({
             <path d="M18 24 A8.5 8.5 0 0 1 30 24" fill="none" stroke="#f97316" strokeWidth="1.5" strokeLinecap="round" />
             <path d="M20.5 26.5 A5 5 0 0 1 27.5 26.5" fill="none" stroke="#fb923c" strokeWidth="1.5" strokeLinecap="round" />
             <circle cx="24" cy="29" r="1.6" fill="#f97316" />
+          </svg>
+        );
+
+      case "tv-box":
+        return (
+          <svg viewBox="0 0 56 44" className="h-10 w-12 drop-shadow-[0_3px_5px_rgba(15,23,42,0.18)]" aria-label={tr("电视盒子")}>
+            <rect x="3" y="18" width="40" height="17" rx="4" fill="#1e293b" stroke="#475569" strokeWidth="1.1" />
+            <rect x="6" y="21" width="34" height="2.2" rx="1" fill="#334155" />
+            <rect x="6" y="30" width="9" height="2.4" rx="1.2" fill="#0f172a" />
+            <circle cx="36.5" cy="31.2" r="1.3" fill="#22c55e" />
+            <circle cx="32" cy="31.2" r="1.1" fill="#38bdf8" opacity="0.85" />
+            <rect x="46" y="6" width="7.5" height="29" rx="3" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="0.9" />
+            <circle cx="49.7" cy="12.5" r="2" fill="#334155" />
+            <rect x="46.8" y="17" width="6" height="3.8" rx="1" fill="#cbd5e1" />
+            <circle cx="47.7" cy="23.5" r="1" fill="#94a3b8" />
+            <circle cx="51.7" cy="23.5" r="1" fill="#94a3b8" />
+            <circle cx="49.7" cy="27.5" r="1.2" fill="#ef4444" />
+          </svg>
+        );
+
+      case "smart-meter":
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.12)]" aria-label={tr("智能电表")}>
+            <rect x="10" y="5" width="28" height="38" rx="4.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <rect x="14" y="10" width="20" height="13" rx="2" fill="#1e293b" />
+            <rect x="16.5" y="13" width="3.6" height="7.2" rx="1" fill="#38bdf8" />
+            <rect x="21.5" y="13" width="2.2" height="7.2" rx="0.9" fill="#38bdf8" opacity="0.9" />
+            <rect x="25" y="13" width="3.6" height="7.2" rx="1" fill="#38bdf8" />
+            <circle cx="30.8" cy="18.2" r="0.9" fill="#7dd3fc" />
+            <circle cx="17" cy="28.5" r="2.2" fill="#f97316" />
+            <circle cx="24" cy="28.5" r="2.2" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="0.8" />
+            <path d="M15 34h18M15 38h18" stroke="#94a3b8" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+
+      case "rice-cooker":
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(15,23,42,0.12)]" aria-label={tr("智能电饭煲")}>
+            <path d="M13 20h22l-2.2 17.5a3 3 0 0 1-3 2.5H18.2a3 3 0 0 1-3-2.5Z" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <rect x="10.5" y="17" width="27" height="5.5" rx="2.75" fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="1.1" />
+            <rect x="19" y="12.5" width="10" height="4.5" rx="2" fill="#cbd5e1" />
+            <circle cx="24" cy="8.5" r="2.2" fill="#94a3b8" />
+            <rect x="16" y="25" width="9" height="5.5" rx="1.5" fill="#1e293b" />
+            <rect x="17.6" y="26.8" width="5.8" height="1.3" rx="0.5" fill="#38bdf8" />
+            <circle cx="31.5" cy="27.8" r="1.4" fill="#f97316" />
+            <path d="M18 38.5h12" stroke="#e2e8f0" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+
+      case "electric-blanket":
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(249,115,22,0.16)]" aria-label={tr("智能电热毯")}>
+            <path d="M9 28c5.5 0 5.5-3 11-3s5.5 3 11 3 5.5-3 9-3v10c-3.5 0-3.5 3-9 3s-5.5-3-11-3-5.5 3-11 3Z" fill="#fed7aa" stroke="#f97316" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M9 23c5.5 0 5.5-3 11-3s5.5 3 11 3 5.5-3 9-3v8c-3.5 0-3.5 3-9 3s-5.5-3-11-3-5.5 3-11 3Z" fill="#fff7ed" stroke="#fb923c" strokeWidth="1.1" strokeLinejoin="round" />
+            <path d="M16 14c-2-2.2 2-3.8 0-6M24 12c-2-2.2 2-3.8 0-6M32 14c-2-2.2 2-3.8 0-6" fill="none" stroke="#f97316" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+          </svg>
+        );
+
+      case "mosquito-liquid":
+        // Mijia Smart Electric Mosquito Repellent Liquid (米家智能电热蚊香液)
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(20,184,166,0.18)]" aria-label={tr("电热蚊香液")}>
+            <rect x="21" y="5.5" width="6" height="8" rx="1.2" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
+            <rect x="18.8" y="11.5" width="10.4" height="3.4" rx="1.4" fill="#cbd5e1" stroke="#94a3b8" strokeWidth="0.9" />
+            <rect x="16.5" y="14.5" width="15" height="18.5" rx="4.5" fill="#f0fdfa" stroke="#14b8a6" strokeWidth="1.2" />
+            <path d="M17 24h14v4.5a4.2 4.2 0 0 1-4.2 4.2h-5.6A4.2 4.2 0 0 1 17 28.5Z" fill="#5eead4" />
+            <path d="M19.5 20.5h9" stroke="#99f6e4" strokeWidth="1.2" strokeLinecap="round" />
+            <rect x="12.5" y="31" width="23" height="9.5" rx="3.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <path d="M25.5 34.2h6.5M25.5 37.4h6.5" stroke="#cbd5e1" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="18.4" cy="35.8" r="1.7" fill="#f97316" />
+            <path d="M34.5 9.5c-1.6-1.7 1.6-2.8 0-4.5M38.5 14.5c-1.6-1.7 1.6-2.8 0-4.5M11 9.5c-1.6-1.7 1.6-2.8 0-4.5" fill="none" stroke="#14b8a6" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+          </svg>
+        );
+
+      case "home-assistant":
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]" aria-label={tr("Home Assistant 主机")}>
+            <path d="M8 23 24 9l16 14" fill="none" stroke="#0ea5e9" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 22v16a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V22" fill="#f0f9ff" stroke="#7dd3fc" strokeWidth="1.6" strokeLinejoin="round" />
+            <circle cx="24" cy="28" r="4.2" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="1.4" />
+            <circle cx="24" cy="28" r="1.8" fill="#0ea5e9" />
+            <path d="M24 22.5v1.5M24 32v1.5M18.5 28H20M28 28h1.5" stroke="#0ea5e9" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         );
 

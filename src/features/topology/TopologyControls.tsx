@@ -45,17 +45,28 @@ export function TopologyControls({
           type="button"
           className={button}
           aria-label={tr("放大")}
-          disabled={zoom >= 2.5}
-          onClick={() => onZoomByButton(Math.min(2.5, +(zoom + 0.1).toFixed(2)))}
+          title={tr("放大")}
+          disabled={zoom >= 3.999}
+          onClick={() => onZoomByButton(Math.min(4, +(zoom * 1.25).toFixed(3)))}
         >
           <Plus size={15} />
         </button>
         <button
           type="button"
+          className="u5-mono grid h-7 min-w-8 place-items-center px-1 text-[length:var(--u5-fs-xs)] tabular-nums text-[var(--u5-ink-3)] hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)]"
+          onClick={() => onZoomByButton(1)}
+          aria-label={tr("重置缩放")}
+          title={tr("重置缩放")}
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
           className={button}
           aria-label={tr("缩小")}
-          disabled={zoom <= 0.24}
-          onClick={() => onZoomByButton(Math.max(0.24, +(zoom - 0.1).toFixed(2)))}
+          title={tr("缩小")}
+          disabled={zoom <= 0.241}
+          onClick={() => onZoomByButton(Math.max(0.24, +(zoom / 1.25).toFixed(3)))}
         >
           <Minus size={15} />
         </button>

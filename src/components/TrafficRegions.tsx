@@ -2,8 +2,11 @@ import { tr } from "../i18n/index.ts";
 import {
   IconChevronLeft as ChevronLeft,
   IconChevronRight as ChevronRight,
+  IconLocateFixed as LocateFixed,
+  IconMinus as Minus,
+  IconPlus as Plus,
 } from "./v5/KubaiIcons";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { world } from "../data/trafficMap";
 import { fmtBytes, fmtCount, routeCount, trafficByRegion } from "../engine/regionTraffic";
 import type { LiveTrafficAnalyticsResponse } from "../engine/liveAdapter";
@@ -12,6 +15,10 @@ type Region = ReturnType<typeof trafficByRegion>["rows"][number];
 // Fixed display point for this installation, derived from HA at whole-degree
 // precision. Neither the address nor precise coordinates enter the bundle.
 const home = [406, 150];
+const MAP_WIDTH = 1000;
+const MAP_HEIGHT = 402;
+const MAP_RATIO = MAP_WIDTH / MAP_HEIGHT;
+const MAX_ZOOM = 3;
 const routes = ["direct", "proxy"] as const;
 const colors = { direct: "var(--u5-ok)", proxy: "var(--u5-blue)" };
 const land = Object.values(world).map(([, , d]) => d).join("");
@@ -46,6 +53,55 @@ function RouteBundle({row, peak}: {row: Region; peak: number}) {
   );
 }
 
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+type ViewBox = { x: number; y: number; w: number; h: number };
+
+const clampView = (view: ViewBox): ViewBox => ({
+  ...view,
+  x: clamp(view.x, 0, MAP_WIDTH - view.w),
+  y: clamp(view.y, 0, MAP_HEIGHT - view.h),
+});
+
+/** Zooms the current view around a map-space anchor, bounded by the auto-fit view. */
+function zoomView(cur: ViewBox, base: ViewBox, factor: number, anchorX: number, anchorY: number): ViewBox | null {
+  const minWidth = Math.max(100, base.w / MAX_ZOOM);
+  const w = clamp(cur.w / factor, minWidth, base.w);
+  if (Math.abs(w - cur.w) < 0.01) return null;
+  const scale = w / cur.w;
+  const h = w / MAP_RATIO;
+  return clampView({
+    w,
+    h,
+    x: anchorX - (anchorX - cur.x) * scale,
+    y: anchorY - (anchorY - cur.y) * scale,
+  });
+}
+
+/** Crops the world map to the active destinations so clustered nodes (e.g. East Asia) stay legible. */
+function fitMapView(codes: string[]) {
+  let minX = home[0], maxX = home[0], minY = home[1], maxY = home[1];
+  for (const code of codes) {
+    const point = world[code];
+    if (!point) continue;
+    minX = Math.min(minX, point[0]);
+    maxX = Math.max(maxX, point[0]);
+    minY = Math.min(minY, point[1]);
+    maxY = Math.max(maxY, point[1]);
+  }
+  const pad = 36;
+  const minWidth = 360;
+  const width = Math.max(minWidth, maxX - minX + pad * 2, (maxY - minY + pad * 2) * MAP_RATIO);
+  if (width >= MAP_WIDTH) return { x: 0, y: 0, w: MAP_WIDTH, h: MAP_HEIGHT };
+  const height = width / MAP_RATIO;
+  return {
+    x: clamp((minX + maxX) / 2 - width / 2, 0, MAP_WIDTH - width),
+    y: clamp((minY + maxY) / 2 - height / 2, 0, MAP_HEIGHT - height),
+    w: width,
+    h: height,
+  };
+}
+
 export const TrafficRegions = memo(function TrafficRegions({
   data,
   headerAction,
@@ -73,6 +129,68 @@ export const TrafficRegions = memo(function TrafficRegions({
   const [hover, setHover] = useState("");
   const [page, setPage] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const fitCodeKey = rows.map(r => r.code).join(",");
+  const fit = fitMapView(rows.map(r => r.code));
+  // null = auto-fit; any drag, wheel or button gesture stores an explicit manual view.
+  const [manual, setManual] = useState<ViewBox | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const view = manual ?? fit;
+  const minViewWidth = Math.max(100, fit.w / MAX_ZOOM);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; view: ViewBox; pxPerUnit: number } | null>(null);
+  const viewRef = useRef(view);
+  const fitRef = useRef(fit);
+  // A new period can add regions in other parts of the world; return to the fitted view.
+  useEffect(() => { dragRef.current = null; setDragging(false); setManual(null); }, [fitCodeKey]);
+  useEffect(() => { viewRef.current = view; fitRef.current = fit; });
+
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const cur = viewRef.current, base = fitRef.current;
+      const anchorX = cur.x + ((e.clientX - rect.left) / rect.width) * cur.w;
+      const anchorY = cur.y + ((e.clientY - rect.top) / rect.height) * cur.h;
+      const next = zoomView(cur, base, e.deltaY < 0 ? 1.18 : 1 / 1.18, anchorX, anchorY);
+      if (next) setManual(next);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const zoomAtCenter = (factor: number) => {
+    const next = zoomView(view, fit, factor, view.x + view.w / 2, view.y + view.h / 2);
+    if (next) setManual(next);
+  };
+  const handlePointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      view,
+      pxPerUnit: rect.width / view.w,
+    };
+    setDragging(true);
+  };
+  const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = (e.clientX - drag.startX) / drag.pxPerUnit;
+    const dy = (e.clientY - drag.startY) / drag.pxPerUnit;
+    setManual(clampView({ ...drag.view, x: drag.view.x - dx, y: drag.view.y - dy }));
+  };
+  const handlePointerEnd = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (dragRef.current?.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+  };
 
   const pageSize = expandable ? 8 : 5;
   const lastPage = expandable ? 0 : Math.max(0, Math.ceil(rows.length / pageSize) - 1);
@@ -116,7 +234,11 @@ export const TrafficRegions = memo(function TrafficRegions({
       {subHeader && <div className="mt-2.5 flex flex-col gap-2.5">{subHeader}</div>}
 
       <div aria-busy={busy} className={`u5-swap mt-2.5 grid min-w-0 grid-cols-1 items-center gap-x-6 gap-y-3 ${expandable ? "@[740px]:grid-cols-[minmax(0,1.22fr)_minmax(360px,1fr)]" : "@[690px]:grid-cols-[minmax(0,1.25fr)_minmax(304px,1fr)]"}`}>
-        <svg className={`mx-auto block w-full self-center overflow-hidden ${expandable ? "max-w-[740px]" : "max-w-[540px]"}`} viewBox="0 0 1000 402"
+        <div className={`relative mx-auto w-full self-center ${expandable ? "max-w-[740px]" : "max-w-[540px]"}`}>
+        <svg ref={svgRef} className={`block w-full touch-none select-none overflow-hidden ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+          viewBox={`${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)}`}
+          onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}
           role="img" aria-label={tr("从家庭网关到全部访问地区。每种颜色的线越多，当前时段流量越大")}>
           <BaseMap />
           {rows.map(r => <path key={r.code} d={world[r.code][2]} fill="var(--u5-blue)"
@@ -131,6 +253,28 @@ export const TrafficRegions = memo(function TrafficRegions({
             <path d="M-6 0 0-6 6 0V5H2V1H-2V5H-6Z" fill="var(--u5-surface)" />
           </g>
         </svg>
+        <div role="group" aria-label={tr("画布控制")}
+          className="absolute right-1.5 top-1.5 overflow-hidden rounded-[var(--u5-r-sm)] border border-[var(--u5-border)] bg-[var(--u5-surface)]/85 backdrop-blur-sm">
+          <button type="button" aria-label={tr("放大")} title={tr("放大")}
+            disabled={view.w <= minViewWidth + 0.5}
+            onClick={() => zoomAtCenter(1.5)}
+            className="grid size-7 place-items-center text-[var(--u5-ink-2)] hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)] disabled:opacity-35">
+            <Plus size={14} />
+          </button>
+          <button type="button" aria-label={tr("缩小")} title={tr("缩小")}
+            disabled={manual === null || view.w >= fit.w - 0.5}
+            onClick={() => zoomAtCenter(1 / 1.5)}
+            className="grid size-7 place-items-center border-t border-[var(--u5-border)] text-[var(--u5-ink-2)] hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)] disabled:opacity-35">
+            <Minus size={14} />
+          </button>
+          <button type="button" aria-label={tr("适应当前屏幕")} title={tr("适应当前屏幕")}
+            disabled={manual === null}
+            onClick={() => setManual(null)}
+            className="grid size-7 place-items-center border-t border-[var(--u5-border)] text-[var(--u5-ink-2)] hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)] disabled:opacity-35">
+            <LocateFixed size={14} />
+          </button>
+        </div>
+        </div>
 
         {visibleRows.length ? (
           <div className="min-w-0 self-start">

@@ -375,6 +375,11 @@ func buildClientsAndIPv4Maps(
 			continue
 		}
 		c.Model = a.clients.clientModels[mac]
+		if info, ok := a.sub.mdns.Lookup(c.IP); ok {
+			c.MdnsModel = info.Model
+			c.MdnsService = info.Service
+			c.MdnsName = info.Name
+		}
 		if alias, ok := a.clients.aliases[mac]; ok && alias != "" {
 			c.Alias = alias
 		}

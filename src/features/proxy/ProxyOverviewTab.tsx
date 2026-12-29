@@ -2,6 +2,7 @@ import { tr } from "../../i18n/index.ts";
 import { DeviceIcon } from "../../components/DeviceIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconSearch as Search } from "../../components/v5/KubaiIcons";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import KubaiBot from "kubai-icons-react/duotone/icons/bot";
 import KubaiCloud from "kubai-icons-react/duotone/icons/cloud";
 import KubaiFilm from "kubai-icons-react/duotone/icons/film";
@@ -120,7 +121,7 @@ function ProxyOverviewRail({
         <div className="flex items-center justify-between gap-2">
           <span className="text-[length:var(--u5-fs-base)] font-semibold text-[var(--u5-ink)]">{tr("代理核心与分流")}</span>
           <span className={`u5-mono text-[length:var(--u5-fs-xs)] font-medium ${snap.mihomo.online ? "text-[var(--u5-ok)]" : "text-[var(--u5-bad)]"}`}>
-            {snap.mihomo.online ? tr("运行中") : tr("离线")}
+            {snap.mihomo.online ? tr("运行中") : <OfflineTag />}
           </span>
         </div>
 

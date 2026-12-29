@@ -2,6 +2,7 @@ import { tr } from "../../i18n/index.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { ApRadioNode, ClientDevice } from "../../types/network";
 import { DeviceIcon } from "../../components/DeviceIcon";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import { AuditFields } from "../../components/tools/AuditLogPanel";
 import { cleanSsid, extractDurationLabel, formatApLabel, formatBandText, renderHeadline } from "../../components/v5/ConnectionLogList";
 import {
@@ -106,7 +107,12 @@ function describe(row: TimelineRow, names: Names): { title: ReactNode; sub: Reac
   if (row.kind === "flap") {
     return {
       title: <>{names.name(e)} <span className="tl-weak">{tr("反复上下线 {0} 次", row.entries.length)}</span></>,
-      sub: tr("{0} 至 {1}，最后一次为{2}", clock(row.startTs), clock(row.ts), e.client?.kind === "online" ? tr("上线") : tr("离线")),
+      sub: (
+        <>
+          {tr("{0} 至 {1}，最后一次为{2}", clock(row.startTs), clock(row.ts), "")}
+          {e.client?.kind === "online" ? tr("上线") : <OfflineTag />}
+        </>
+      ),
     };
   }
   if (e.client) {
@@ -136,7 +142,7 @@ interface Cells {
   /** What the row is about: a device, or the event itself when no device is. */
   subject: ReactNode;
   /** Left out when the subject already is the event. */
-  event?: string;
+  event?: ReactNode;
   network?: ReactNode;
   ap?: string;
   duration?: string;
@@ -146,9 +152,9 @@ interface Cells {
   wide?: ReactNode;
 }
 
-const EVENT_LABEL: Record<string, string> = {
+const EVENT_LABEL: Record<string, ReactNode> = {
   online: tr("上线"),
-  offline: tr("离线"),
+  offline: <OfflineTag />,
   roam: tr("漫游##事件"),
   ip_change: tr("换地址"),
 };
@@ -214,6 +220,7 @@ function WideRow({ row, names, icon: Icon, device }: {
   device: ReturnType<typeof rowDevice>;
 }) {
   const c = cellsOf(row, names);
+  const offlineEvent = Boolean(c.event) && row.entries[0]?.client?.kind === "offline";
   return (
     <>
       <time className="u5-mono tl-dim">{clock(row.ts)}</time>
@@ -221,7 +228,7 @@ function WideRow({ row, names, icon: Icon, device }: {
         {device ? <DeviceIcon {...device} size={26} /> : <span className="tl-icon" data-tone={row.tone}><Icon size={14} strokeWidth={1.9} /></span>}
         <span className="truncate font-medium text-[var(--u5-ink)]">{c.subject}</span>
       </span>
-      {c.event && <span className="tl-event" data-tone={row.tone}><Icon size={13} strokeWidth={2} /><span className="truncate">{c.event}</span></span>}
+      {c.event && <span className="tl-event" data-tone={offlineEvent ? "bad" : row.tone}><Icon size={13} strokeWidth={2} /><span className="truncate">{c.event}</span></span>}
       {c.wide !== undefined ? (
         <span className="tl-c-wide truncate">{c.wide}</span>
       ) : (

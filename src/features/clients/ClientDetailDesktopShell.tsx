@@ -6,6 +6,7 @@ import {
 } from "../../components/v5/KubaiIcons";
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
 import { HardwareGlyph } from "../../components/HardwareGlyph";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import type { ClientModalTab } from "../../components/v5/ClientDetailLogsPanel";
 import type { AuditWindow } from "./useClientLogs";
 import { CapsuleSeg, fmtCompactRate, fmtGb } from "../../components/v5/UniFiPrimitives";
@@ -70,7 +71,7 @@ export function ClientDetailDesktopShell({
                     : "bg-[var(--u5-subtle)] text-[var(--u5-ink-3)]"
                 }`}
               >
-                {client.online ? tr("在线") : tr("离线")}
+                {client.online ? tr("在线") : <OfflineTag />}
               </span>
               <span className="u5-badge bg-[var(--u5-subtle)] text-[var(--u5-ink-2)]">
                 {bandLabel}

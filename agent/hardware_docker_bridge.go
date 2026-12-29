@@ -103,6 +103,9 @@ func NewPortHistoryStore(d string) *PortHistoryStore {
 func NewRadioHistoryStore(d string) *RadioHistoryStore {
 	return &RadioHistoryStore{hw.NewRadioHistoryStore(d)}
 }
+func NewRadioHistoryStoreForAP(d, apID string) *RadioHistoryStore {
+	return &RadioHistoryStore{hw.NewRadioHistoryStoreForAP(d, apID)}
+}
 func (s *RadioHistoryStore) Record(now time.Time, radios []RadioTelemetry, ap map[string]apClientInfo) {
 	cs := make([]hw.RadioClientSample, 0, len(ap))
 	for _, c := range ap {

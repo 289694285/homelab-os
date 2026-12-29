@@ -49,6 +49,7 @@ func (a *Agent) registerRoutes(mux *http.ServeMux) {
 	(policy6Routes{deps: agentPolicyDeps{a}}).register(mux)
 	(floorplanRoutes{a}).register(mux)
 	(servicesRoutes{a}).register(mux)
+	(apRoutes{a}).register(mux)
 	(mcpRoutes{a}).register(mux)
 	(dbBridge{a}).registerDBRoutes(mux)
 	(staticRoutes{a}).register(mux)

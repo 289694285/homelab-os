@@ -229,7 +229,14 @@ func (c *ControlPlane) Release(ctx context.Context, op Operator, mac string) err
 	if mac == "" {
 		return errors.New("无效参数")
 	}
-	return c.transact(ctx, &op, func(st *Persist, _ int64) error { dropMAC(st, mac); return nil })
+	err := c.transact(ctx, &op, func(st *Persist, _ int64) error { dropMAC(st, mac); return nil })
+	if err == nil {
+		// Flows attempted while restricted are still in conntrack without the
+		// normal routing marks. Clear them so traffic resumes cleanly instead of
+		// reusing half-open entries and appearing to drop in and out.
+		c.flushConntrack(ctx, mac)
+	}
+	return err
 }
 
 // Emergency exempts one restricted device, or all of them, for an hour. The

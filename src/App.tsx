@@ -140,6 +140,10 @@ interface ActiveModuleViewProps {
   onDockerAction: DockerV5Props["onDockerAction"];
 }
 
+// Latest static-IP toggle sequence per MAC, so an earlier (superseded) change
+// finishing late does not clear the optimistic value of a newer click.
+const fixedIpToggleSeq = new Map<string, number>();
+
 const ActiveModuleView = memo(function ActiveModuleView({
   route,
   liveActive,
@@ -202,11 +206,27 @@ const ActiveModuleView = memo(function ActiveModuleView({
           onOpenTimeline={onOpenTimeline}
           onToggleFixedIp={(id) => {
             const target = telemetryStore.getSnapshot().clients.find((c) => c.id === id);
-            if (target) {
-              void sendLiveDhcpStatic(target.mac, target.ip, target.name, !target.fixedIp).then((ok) => {
-                if (ok) void telemetryStore.refreshNow();
-              });
-            }
+            if (!target || !target.mac) return;
+            const key = target.mac.toUpperCase();
+            const nextPinned = !target.fixedIp;
+            const seq = (fixedIpToggleSeq.get(key) ?? 0) + 1;
+            fixedIpToggleSeq.set(key, seq);
+            // Flip the switch immediately; the DHCP apply takes a few seconds on the router.
+            // A second click right after confirming still flips and opens its dialog at
+            // once; the router write is queued behind the change in flight.
+            telemetryStore.setFixedIpPending(target.mac, nextPinned);
+            void sendLiveDhcpStatic(target.mac, target.ip, target.name, nextPinned, {
+              onDecision: (action) => {
+                if (action !== "confirm" && fixedIpToggleSeq.get(key) === seq) {
+                  telemetryStore.setFixedIpPending(target.mac, !nextPinned);
+                }
+              },
+            }).then(async (ok) => {
+              if (fixedIpToggleSeq.get(key) !== seq) return;
+              if (!ok) telemetryStore.setFixedIpPending(target.mac, !nextPinned);
+              await telemetryStore.refreshNow();
+              telemetryStore.clearFixedIpPending(target.mac);
+            });
           }}
           onUpdateAlias={async (id, alias) => {
             const target = telemetryStore.getSnapshot().clients.find((c) => c.id === id);
@@ -405,8 +425,8 @@ export function App() {
   if (authState === "checking") {
     return <div className="min-h-dvh w-full bg-[var(--u5-canvas)]" />;
   }
-  if (authState === "locked") {
-    return <AuthGate onUnlocked={unlock} />;
+  if (authState === "locked" || authState === "setup") {
+    return <AuthGate onUnlocked={unlock} mode={authState === "setup" ? "setup" : "login"} />;
   }
   if (authState === "offline") {
     return (

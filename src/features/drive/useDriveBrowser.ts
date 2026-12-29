@@ -716,7 +716,19 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
   useEffect(() => {
     const ctl = new AbortController();
     fetchDriveFileRoots(ctl.signal).then((list) => {
-      if (!ctl.signal.aborted) setNav((n) => ({ ...n, roots: list, rootsLoaded: true }));
+      if (ctl.signal.aborted) return;
+      setNav((n) => {
+        // A remembered or interface-derived root may not match a configured
+        // root id (e.g. "sata" on a board whose only root is keyed "nvme").
+        if (list.length > 0 && !list.some((r) => r.id === n.activeRoot)) {
+          const fallback = list[0].id;
+          activeRootRef.current = fallback;
+          currentPathRef.current = "/";
+          onRootRestored?.(fallback);
+          return { ...n, roots: list, rootsLoaded: true, activeRoot: fallback, currentPath: "/" };
+        }
+        return { ...n, roots: list, rootsLoaded: true };
+      });
     });
     return () => ctl.abort();
   }, []);

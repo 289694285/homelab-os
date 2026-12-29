@@ -2,7 +2,7 @@ import { tr } from "../i18n/index.ts";
 import { useCallback, useEffect, useState } from "react";
 import { expectObject, httpRaw, subscribeUnauthorized } from "../lib/http";
 
-export type AuthStatus = "checking" | "locked" | "authenticated" | "offline";
+export type AuthStatus = "checking" | "locked" | "setup" | "authenticated" | "offline";
 
 export function useAuth(enabled = true) {
   const [authState, setAuthState] = useState<AuthStatus>(enabled ? "checking" : "authenticated");
@@ -26,7 +26,13 @@ export function useAuth(enabled = true) {
             setAuthState("offline");
             return;
           }
-          setAuthState(data.authenticated ? "authenticated" : "locked");
+          if (data.authenticated === true) {
+            setAuthState("authenticated");
+          } else if (data.needsSetup === true) {
+            setAuthState("setup");
+          } else {
+            setAuthState("locked");
+          }
           return;
         }
         setAuthState(res.status === 401 ? "locked" : "offline");

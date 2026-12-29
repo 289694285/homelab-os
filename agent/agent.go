@@ -80,16 +80,17 @@ func syncSiteGlobals(site *config.SiteConfig) {
 // and worker lifecycle state. Fields are immutable after NewAgent except
 // lastUIHit (atomic) and workers (WaitGroup).
 type agentLifecycle struct {
-	ctx                      context.Context
-	cancel                   context.CancelFunc
-	workers                  sync.WaitGroup
-	lastUIHit                atomic.Int64
-	cfg                      Config
-	site                     *config.SiteConfig
-	dockerClient             *http.Client
-	dockerActionClient       *http.Client
-	httpClient               *http.Client
-	kernelVersion, osVersion string
+	ctx                           context.Context
+	cancel                        context.CancelFunc
+	workers                       sync.WaitGroup
+	lastUIHit                     atomic.Int64
+	cfg                           Config
+	site                          *config.SiteConfig
+	dockerClient                  *http.Client
+	dockerActionClient            *http.Client
+	httpClient                    *http.Client
+	kernelVersion, osVersion      string
+	hostModel, cpuModel, nicModel string
 }
 
 // agentSubsystems holds long-lived stores and domain controllers initialized
@@ -103,9 +104,11 @@ type agentSubsystems struct {
 	bluetooth    bluetoothStore
 	fan          *FanController
 	hardware     hardwareCollector
-	ipVendors    *IPVendorResolver
-	radioHistory *RadioHistoryStore
-	portHistory  *PortHistoryStore
+	ipVendors        *IPVendorResolver
+	radioHistory     *RadioHistoryStore
+	apRadioMu        sync.Mutex
+	apRadioHistory   map[string]*RadioHistoryStore
+	portHistory      *PortHistoryStore
 	autopilot    *ProxyAutopilot
 	ctl          *controlPlane
 	tools        toolsState // phase 3 tools and the audit trail, see tools_state.go
@@ -114,6 +117,7 @@ type agentSubsystems struct {
 	presence     haPresenceCache
 	auth         *AuthManager
 	services     *registry.Store
+	mdns         *mdnsDiscovery
 }
 
 // agentRateState holds CPU/RAPL/port/WAN rate samples and WAN probe health.
@@ -193,6 +197,14 @@ type agentTelemetryCaches struct {
 // capture state. apClients/apLastOk/cachedRadios/radiosChecked/radiosSampled/
 // radiosUpdatedAt are protected by mu; radiosMu serializes AP radio fetches
 // (acquired before mu); lastSurveyAt is protected by surveyMu.
+// apRadioCacheEntry is one AP's last successful radio telemetry sample.
+type apRadioCacheEntry struct {
+	Radios    []RadioTelemetry
+	Checked   time.Time
+	Sampled   time.Time
+	UpdatedAt string
+}
+
 type agentWirelessState struct {
 	mu              sync.Mutex
 	apClients       map[string]apClientInfo
@@ -204,6 +216,9 @@ type agentWirelessState struct {
 	radiosChecked   time.Time
 	radiosSampled   time.Time
 	radiosUpdatedAt string
+	// apRadios caches radio telemetry per AP id (secondary / console-added APs)
+	// so the console can switch between APs without refetching every time.
+	apRadios map[string]apRadioCacheEntry
 	surveyMu        sync.Mutex
 	lastSurveyAt    time.Time
 	sampleAPStation func(ctx context.Context, ifname, mac string) (apStationSample, bool)
@@ -285,6 +300,7 @@ func NewAgent(cfg Config) *Agent {
 			fan:          NewFanController(cfg.DataDir),
 			auth:         newAuthManager(cfg.DataDir),
 			services:     registry.NewStore(cfg.DataDir),
+			mdns:         newMDNSDiscovery(),
 		},
 		rates: agentRateState{
 			prevPortSamples: make(map[string]prevPortState),
@@ -305,6 +321,7 @@ func NewAgent(cfg Config) *Agent {
 		},
 		wireless: agentWirelessState{
 			apClients: make(map[string]apClientInfo),
+			apRadios:  make(map[string]apRadioCacheEntry),
 		},
 		ops: agentOpsLocks{
 			proxyTestSem: make(chan struct{}, 1),
@@ -345,12 +362,11 @@ func (a *Agent) initRuntime(cfg Config) {
 	a.sub.fan.RestorePersisted()
 	(opsBridge{a}).recoverPendingNikkiRollback()
 	a.life.kernelVersion = readTrim("/proc/sys/kernel/osrelease")
-	a.life.osVersion = ""
-	for _, line := range strings.Split(readTrim("/etc/openwrt_release"), "\n") {
-		if desc, ok := strings.CutPrefix(line, "DISTRIB_DESCRIPTION="); ok {
-			a.life.osVersion = strings.Trim(desc, `"' `)
-		}
-	}
+	identity := detectHostIdentity()
+	a.life.hostModel = identity.Model
+	a.life.cpuModel = identity.CPUModel
+	a.life.nicModel = identity.NICModel
+	a.life.osVersion = identity.OSVersion
 	// Seed the IP maps before either collector starts. No shell commands are
 	// needed on an HTTP cache miss.
 	a.sub.ctl = newControlPlane(a)
@@ -389,6 +405,7 @@ func (a *Agent) startBackgroundWorkers() {
 	a.startWorker(func() { a.sub.traffic.flushLoop(a.life.ctx) })
 	a.startWorker(func() { a.sub.ipVendors.Run(a.life.ctx, a.sub.traffic) })
 	a.startWorker(func() { a.sub.autopilot.Run(a.life.ctx, a) })
+	a.startWorker(func() { a.sub.mdns.Run(a.life.ctx) })
 	a.startWorker(a.telemetryPublisher)
 }
 

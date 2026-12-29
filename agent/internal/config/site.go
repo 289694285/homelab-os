@@ -40,6 +40,8 @@ type APNode struct {
 	SSHHost        string        `json:"sshHost,omitempty"`
 	SSHUser        string        `json:"sshUser,omitempty"`
 	SSHKeyPath     string        `json:"sshKeyPath,omitempty"`
+	WebDriver      string        `json:"webDriver,omitempty"`
+	WebURL         string        `json:"webUrl,omitempty"`
 	Source         string        `json:"source,omitempty"`
 	PasswordFile   string        `json:"passwordFile,omitempty"`
 	IsMesh         bool          `json:"isMesh,omitempty"`
@@ -269,6 +271,8 @@ func (s *SiteConfig) normalize() {
 		ap.SSHHost = strings.TrimSpace(ap.SSHHost)
 		ap.SSHUser = strings.TrimSpace(ap.SSHUser)
 		ap.SSHKeyPath = strings.TrimSpace(ap.SSHKeyPath)
+		ap.WebDriver = strings.TrimSpace(ap.WebDriver)
+		ap.WebURL = strings.TrimSpace(ap.WebURL)
 		ap.Source = strings.ToLower(strings.TrimSpace(ap.Source))
 		ap.PasswordFile = strings.TrimSpace(ap.PasswordFile)
 		ap.Location = strings.TrimSpace(ap.Location)
@@ -604,6 +608,9 @@ func (s *SiteConfig) PrimaryAPSourceLabel() string {
 	via := "iwinfo"
 	if ap.Source == APSourceDeco {
 		via = "Deco"
+	}
+	if strings.EqualFold(ap.WebDriver, "ruijie-eweb") {
+		via = "eWeb"
 	}
 	if ap.IP != "" {
 		return fmt.Sprintf("%s (%s) / %s", label, ap.IP, via)

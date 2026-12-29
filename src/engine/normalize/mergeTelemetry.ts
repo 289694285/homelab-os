@@ -77,6 +77,9 @@ export function mergeLiveTelemetry(
 
   const nextRouterRaw = {
     ...base.router,
+    model: (typeof sys.model === "string" && sys.model.trim()) || base.router.model,
+    cpuModel: (typeof sys.cpuModel === "string" && sys.cpuModel.trim()) || base.router.cpuModel,
+    nicModel: (typeof sys.nicModel === "string" && sys.nicModel.trim()) || base.router.nicModel,
     osVersion: (typeof sys.osVersion === "string" && sys.osVersion) || base.router.osVersion,
     kernelVersion:
       typeof sys.kernelVersion === "string" && sys.kernelVersion
@@ -133,7 +136,9 @@ export function mergeLiveTelemetry(
     const device = typeof d.device === "string" ? d.device : "";
     const idStr = cleanStr(d.id);
     if (!mount && !device && !idStr) continue;
-    const isSata = mount.includes("sata") || device.includes("sda");
+    const rawIface = typeof d.interface === "string" ? d.interface.toLowerCase() : "";
+    const isNvme = rawIface.includes("nvme") || (!rawIface && /\/dev\/nvme/i.test(device));
+    const isSata = rawIface.includes("sata") || (!rawIface && !isNvme);
     const healthPct = finiteNum(d.healthPct);
     const powerOnHours = finiteNum(d.powerOnHours);
     const tbwTb = finiteNum(d.tbwTb);
@@ -145,7 +150,7 @@ export function mergeLiveTelemetry(
       name: (typeof d.name === "string" && d.name) || mount || device || idStr,
       model: (typeof d.model === "string" && d.model) || device,
       busType: "Built-in",
-      interface: isSata ? "Internal SATA 3.0" : "M.2 NVMe",
+      interface: isNvme ? "M.2 NVMe" : isSata ? "mSATA" : "M.2 NVMe",
       mountPoint: mount,
       filesystem: (typeof d.filesystem === "string" && d.filesystem) || "ext4",
       role: (typeof d.role === "string" && d.role) || device,

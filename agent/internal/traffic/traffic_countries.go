@@ -90,6 +90,28 @@ const (
 	countryLookupBudget = 256
 )
 
+// countryDBPaths lists the GeoIP databases used for destination attribution.
+// OpenClash keeps Country.mmdb under /etc/openclash while nikki uses its own
+// runtime directory; probe both and use whichever exists on this router.
+var countryDBPaths = []string{
+	localCountries,
+	"/etc/openclash/Country.mmdb",
+	"/etc/mihomo/Country.mmdb",
+	"/etc/clash/Country.mmdb",
+	"/usr/share/mihomo/Country.mmdb",
+	"/usr/share/clash/Country.mmdb",
+}
+
+func findCountryDBPath() string {
+	for _, p := range countryDBPaths {
+		st, err := os.Stat(p)
+		if err == nil && st.Mode().IsRegular() && st.Size() > 0 && st.Size() <= 24<<20 {
+			return p
+		}
+	}
+	return ""
+}
+
 // Owned solely by the poll loop after publication. A bounded FIFO also caches
 // misses. Once the lookup budget runs out, bytes remain unlocated this tick.
 type countryResolver struct {
@@ -140,6 +162,93 @@ func (r *countryResolver) lookupISO(ip netip.Addr) string {
 	return c
 }
 
+// regionNameCountries maps city / country words commonly found in proxy names
+// (e.g. "牛逼 | 香港-01", "日本-03") to ISO-3166-1 alpha-2 codes. Longest
+// keywords are matched first so "印度尼西亚" never resolves as "印度".
+var regionNameCountries = []struct {
+	keyword string
+	code    string
+}{
+	{"united kingdom", "GB"}, {"united states", "US"}, {"new zealand", "NZ"},
+	{"south africa", "ZA"}, {"saudi arabia", "SA"}, {"costa rica", "CR"},
+	{"puerto rico", "PR"}, {"dominican", "DO"}, {"netherlands", "NL"},
+	{"indonesia", "ID"}, {"australia", "AU"}, {"argentina", "AR"},
+	{"singapore", "SG"}, {"philippines", "PH"}, {"vietnam", "VN"},
+	{"malaysia", "MY"}, {"thailand", "TH"}, {"pakistan", "PK"},
+	{"bangladesh", "BD"}, {"kazakhstan", "KZ"}, {"uzbekistan", "UZ"},
+	{"azerbaijan", "AZ"}, {"lithuania", "LT"}, {"latvia", "LV"},
+	{"estonia", "EE"}, {"belarus", "BY"}, {"ukraine", "UA"},
+	{"romania", "RO"}, {"bulgaria", "BG"}, {"slovakia", "SK"},
+	{"slovenia", "SI"}, {"croatia", "HR"}, {"serbia", "RS"},
+	{"hungary", "HU"}, {"portugal", "PT"}, {"belgium", "BE"},
+	{"austria", "AT"}, {"denmark", "DK"}, {"norway", "NO"},
+	{"finland", "FI"}, {"ireland", "IE"}, {"iceland", "IS"},
+	{"spain", "ES"}, {"italy", "IT"}, {"switzerland", "CH"},
+	{"sweden", "SE"}, {"poland", "PL"}, {"greece", "GR"},
+	{"czech", "CZ"}, {"luxembourg", "LU"}, {"mexico", "MX"},
+	{"colombia", "CO"}, {"venezuela", "VE"}, {"ecuador", "EC"},
+	{"bolivia", "BO"}, {"paraguay", "PY"}, {"uruguay", "UY"},
+	{"panama", "PA"}, {"guatemala", "GT"}, {"peru", "PE"},
+	{"chile", "CL"}, {"brazil", "BR"}, {"canada", "CA"},
+	{"germany", "DE"}, {"france", "FR"}, {"russia", "RU"},
+	{"turkey", "TR"}, {"mexico", "MX"}, {"israel", "IL"},
+	{"egypt", "EG"}, {"morocco", "MA"}, {"tunisia", "TN"},
+	{"nigeria", "NG"}, {"kenya", "KE"}, {"ghana", "GH"},
+	{"india", "IN"}, {"nepal", "NP"}, {"mongolia", "MN"},
+	{"myanmar", "MM"}, {"cambodia", "KH"}, {"laos", "LA"},
+	{"brunei", "BN"}, {"qatar", "QA"}, {"kuwait", "KW"},
+	{"iraq", "IQ"}, {"iran", "IR"}, {"japan", "JP"},
+	{"korea", "KR"}, {"china", "CN"}, {"taiwan", "TW"},
+	{"hong kong", "HK"}, {"hongkong", "HK"}, {"macau", "MO"}, {"macao", "MO"},
+	{"japan", "JP"}, {"tokyo", "JP"}, {"osaka", "JP"},
+	{"amsterdam", "NL"}, {"frankfurt", "DE"}, {"london", "GB"},
+	{"paris", "FR"}, {"sydney", "AU"}, {"mumbai", "IN"},
+	{"dubai", "AE"}, {"seoul", "KR"}, {"dallas", "US"}, {"los angeles", "US"},
+	{"san jose", "US"}, {"seattle", "US"}, {"new york", "US"}, {"chicago", "US"},
+	{"香港", "HK"}, {"澳门", "MO"}, {"台湾", "TW"}, {"台北", "TW"},
+	{"日本", "JP"}, {"东京", "JP"}, {"大阪", "JP"},
+	{"新加坡", "SG"}, {"狮城", "SG"}, {"马来西亚", "MY"},
+	{"美国", "US"}, {"洛杉矶", "US"}, {"硅谷", "US"}, {"西雅图", "US"}, {"纽约", "US"}, {"圣何塞", "US"},
+	{"韩国", "KR"}, {"首尔", "KR"}, {"英国", "GB"}, {"伦敦", "GB"},
+	{"德国", "DE"}, {"法国", "FR"}, {"荷兰", "NL"}, {"加拿大", "CA"},
+	{"澳大利亚", "AU"}, {"澳洲", "AU"}, {"新西兰", "NZ"}, {"俄罗斯", "RU"},
+	{"印度尼西亚", "ID"}, {"印尼", "ID"}, {"印度", "IN"}, {"泰国", "TH"},
+	{"越南", "VN"}, {"菲律宾", "PH"}, {"土耳其", "TR"}, {"巴西", "BR"},
+	{"阿根廷", "AR"}, {"乌克兰", "UA"}, {"以色列", "IL"}, {"阿联酋", "AE"},
+	{"迪拜", "AE"}, {"沙特", "SA"}, {"南非", "ZA"}, {"埃及", "EG"},
+	{"波兰", "PL"}, {"瑞典", "SE"}, {"瑞士", "CH"}, {"意大利", "IT"},
+	{"西班牙", "ES"}, {"爱尔兰", "IE"}, {"芬兰", "FI"}, {"挪威", "NO"},
+	{"丹麦", "DK"}, {"奥地利", "AT"}, {"比利时", "BE"}, {"墨西哥", "MX"},
+	{"智利", "CL"}, {"葡萄牙", "PT"}, {"捷克", "CZ"}, {"希腊", "GR"},
+	{"匈牙利", "HU"}, {"罗马尼亚", "RO"}, {"巴基斯坦", "PK"}, {"孟加拉", "BD"},
+	{"哈萨克", "KZ"}, {"蒙古", "MN"}, {"尼泊尔", "NP"}, {"斯里兰卡", "LK"},
+	{"缅甸", "MM"}, {"柬埔寨", "KH"}, {"老挝", "LA"}, {"文莱", "BN"},
+	{"卡塔尔", "QA"}, {"科威特", "KW"}, {"伊朗", "IR"}, {"伊拉克", "IQ"},
+	{"尼日利亚", "NG"}, {"肯尼亚", "KE"}, {"摩洛哥", "MA"}, {"哥伦比亚", "CO"},
+	{"秘鲁", "PE"}, {"委内瑞拉", "VE"}, {"厄瓜多尔", "EC"}, {"乌拉圭", "UY"},
+	{"巴拿马", "PA"}, {"保加利亚", "BG"}, {"塞尔维亚", "RS"}, {"克罗地亚", "HR"},
+	{"斯洛伐克", "SK"}, {"斯洛文尼亚", "SI"}, {"立陶宛", "LT"}, {"拉脱维亚", "LV"},
+	{"爱沙尼亚", "EE"}, {"白俄罗斯", "BY"}, {"卢森堡", "LU"}, {"冰岛", "IS"},
+}
+
+// countryFromLabel resolves an explicit flag first, then well-known region words
+// embedded in proxy/outbound labels ("牛逼 | 香港-01" -> HK).
+func countryFromLabel(label string) string {
+	if cc := extractFlagCountry(label); cc != "" {
+		return cc
+	}
+	low := strings.ToLower(label)
+	if low == "" {
+		return ""
+	}
+	for _, entry := range regionNameCountries {
+		if strings.Contains(low, entry.keyword) {
+			return entry.code
+		}
+	}
+	return ""
+}
+
 // extractFlagCountry decodes an explicit Unicode Regional Indicator flag pair
 // (e.g. "🇺🇸 US1 Reality" -> "US", "🇭🇰 香港 E0" -> "HK") into an ISO-3166-1 alpha-2 code.
 func extractFlagCountry(label string) string {
@@ -185,7 +294,17 @@ func inferDomainCountry(host, rule string, r *countryResolver) string {
 		}
 	}
 	lh := strings.ToLower(strings.TrimSpace(host))
-	if strings.HasSuffix(lh, ".cn") || rule == "DomainSuffix (cn)" || rule == "RuleSet (domestic_non_ip)" || strings.HasPrefix(rule, "RuleSet (cn_") {
+	if strings.HasSuffix(lh, ".cn") {
+		return "CN"
+	}
+	lr := strings.ToLower(strings.TrimSpace(rule))
+	if strings.Contains(lr, "geosite-cn") || strings.Contains(lr, "geoip-cn") || strings.Contains(lr, "geosite:cn") || strings.Contains(lr, "geoip:cn") || strings.Contains(rule, "route(国内)") {
+		return "CN"
+	}
+	if rule == "DomainSuffix (cn)" || rule == "RuleSet (domestic_non_ip)" || strings.HasPrefix(rule, "RuleSet (cn_") || strings.HasPrefix(rule, "RuleSet (geosite-cn") || strings.HasPrefix(rule, "RuleSet (geoip-cn") {
+		return "CN"
+	}
+	if strings.Contains(lr, "domain-suffix=cn") || strings.Contains(lr, "domain_suffix=cn") || strings.Contains(lr, "geosite-cn") {
 		return "CN"
 	}
 	if strings.Contains(lh, ".hkhkg") && strings.HasSuffix(lh, ".icloud-content.com") {
@@ -203,11 +322,11 @@ func resolveConnectionCountry(conn LiveConnection, egress, host, ruleKey string,
 		return conn.country
 	}
 	if isProxy {
-		if c := extractFlagCountry(egress); c != "" {
+		if c := countryFromLabel(egress); c != "" {
 			return c
 		}
 		for _, ch := range conn.Chains {
-			if c := extractFlagCountry(ch); c != "" {
+			if c := countryFromLabel(ch); c != "" {
 				return c
 			}
 		}
@@ -301,9 +420,9 @@ func backfillRegionStats(
 			if !ps.IsProxy {
 				continue
 			}
-			cc := extractFlagCountry(egress)
+			cc := countryFromLabel(egress)
 			if cc == "" {
-				cc = extractFlagCountry(ps.Chain)
+				cc = countryFromLabel(ps.Chain)
 			}
 			if cc == "" {
 				continue
@@ -390,7 +509,7 @@ func readCountryDB(path string) *countryResolver {
 // countryDBPaths lists the country databases in order of preference: the one named
 // in site.json, then the ones that the Nikki and OpenClash packages keep.
 func (tc *Collector) countryDBPaths() []string {
-	paths := []string{"/etc/nikki/run/Country.mmdb", "/etc/openclash/Country.mmdb"}
+	paths := append([]string{"/etc/nikki/run/Country.mmdb"}, countryDBPaths...)
 	if own := strings.TrimSpace(tc.siteConfig().CountryDB); own != "" {
 		paths = append([]string{own}, paths...)
 	}

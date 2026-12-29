@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -812,5 +813,154 @@ func TestTailscaleWhitelistAndSplitSessionTTL(t *testing.T) {
 	}
 	if len(afterCfg.WhitelistTailscaleIPs) != 3 || afterCfg.SessionTTLHours != 24 || afterCfg.WhitelistSessionTTLHours != 360 {
 		t.Fatalf("new auth.json fields were not preserved: %+v", afterCfg)
+	}
+}
+
+func TestAuthSetupPasswordFlow(t *testing.T) {
+	mgr, h, authPath, _ := newTestAuthHandler(t, false)
+
+	statusReq := httptest.NewRequest(http.MethodGet, "https://console.example/api/v1/auth/status", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, statusReq)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"needsSetup":true`) {
+		t.Fatalf("status before setup: %d %s", rec.Code, rec.Body.String())
+	}
+
+	shortReq := makeProxiedReq(http.MethodPost, "https://console.example/api/v1/auth/setup", "192.0.2.188", "", []byte(`{"password":"short77"}`), "https")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, shortReq)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "密码长度至少 8 位") {
+		t.Fatalf("short setup password: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(authPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("short password must not create auth.json: %v", err)
+	}
+
+	setupReq := makeProxiedReq(http.MethodPost, "https://console.example/api/v1/auth/setup", "192.0.2.188", "", []byte(`{"password":"SetupPass!2026"}`), "https")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, setupReq)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"authenticated":true`) {
+		t.Fatalf("setup password: %d %s", rec.Code, rec.Body.String())
+	}
+	var cookie *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == SessionCookieName {
+			cookie = c
+		}
+	}
+	if cookie == nil {
+		t.Fatal("setup must sign in and set a session cookie")
+	}
+	if fi, err := os.Stat(authPath); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("auth.json must be created 0600: %v %v", fi, err)
+	}
+
+	// The new session cookie opens protected routes.
+	protReq := makeProxiedReq(http.MethodGet, "https://console.example/api/v1/protected", "192.0.2.188", "", nil, "https")
+	protReq.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, protReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("protected with setup cookie: %d %s", rec.Code, rec.Body.String())
+	}
+
+	againReq := makeProxiedReq(http.MethodPost, "https://console.example/api/v1/auth/setup", "192.0.2.188", "", []byte(`{"password":"AnotherPass!2026"}`), "https")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, againReq)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("second setup must be rejected: %d %s", rec.Code, rec.Body.String())
+	}
+
+	if cfg := mgr.CurrentConfig(time.Now()); cfg == nil || !cfg.enabled || cfg.needsSetup || cfg.failClosed || !mgr.VerifyPassword(cfg, "SetupPass!2026") {
+		t.Fatalf("manager should load the new config: %+v", cfg)
+	}
+	if err := mgr.ChangePassword("SetupPass!2026", "ChangedPass!2026"); err != nil {
+		t.Fatalf("ChangePassword after setup: %v", err)
+	}
+	if !mgr.VerifyPassword(mgr.CurrentConfig(time.Now()), "ChangedPass!2026") {
+		t.Fatal("changed password should verify")
+	}
+}
+
+func TestRunSetPasswordFromReader(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "auth.json")
+
+	if err := RunSetPasswordFromReader(strings.NewReader("short77\n"), path); !errors.Is(err, ErrPasswordTooShort) {
+		t.Fatalf("short password: want ErrPasswordTooShort, got %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("short password must not create auth.json: %v", err)
+	}
+	if err := RunSetPasswordFromReader(strings.NewReader("   \n"), path); !errors.Is(err, ErrEmptyPassword) {
+		t.Fatalf("blank password: want ErrEmptyPassword, got %v", err)
+	}
+
+	seed, err := BuildConfig("InitialPass!2026", []WhitelistEntry{{MAC: "02:00:00:00:01:20", Label: "Lab Box"}})
+	if err != nil {
+		t.Fatalf("BuildConfig: %v", err)
+	}
+	seed.ProxySecretHex = strings.Repeat("ab", 32)
+	seed.SessionVersion = 4
+	seed.WhitelistTailscaleIPs = []WhitelistTailscaleEntry{{IP: "100.64.0.7", Label: "Laptop"}}
+	seed.SessionTTLHours = 12
+	seed.WhitelistSessionTTLHours = 200
+	rawSeed, _ := json.MarshalIndent(seed, "", "  ")
+	if err := os.WriteFile(path, rawSeed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RunSetPasswordFromReader(strings.NewReader("NewPass!2026\n"), path); err != nil {
+		t.Fatalf("RunSetPasswordFromReader: %v", err)
+	}
+	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("auth.json must stay 0600: %v %v", fi, err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg Config
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ProxySecretHex != seed.ProxySecretHex {
+		t.Fatal("proxy secret must be preserved across password reset")
+	}
+	if cfg.SessionVersion != 5 {
+		t.Fatalf("session version must be bumped: got %d", cfg.SessionVersion)
+	}
+	if len(cfg.WhitelistMACs) != 1 || cfg.WhitelistMACs[0].MAC != "02:00:00:00:01:20" {
+		t.Fatalf("whitelist MACs must be preserved: %+v", cfg.WhitelistMACs)
+	}
+	if len(cfg.WhitelistTailscaleIPs) != 1 || cfg.WhitelistTailscaleIPs[0].IP != "100.64.0.7" {
+		t.Fatalf("tailscale whitelist must be preserved: %+v", cfg.WhitelistTailscaleIPs)
+	}
+	if cfg.SessionTTLHours != 12 || cfg.WhitelistSessionTTLHours != 200 {
+		t.Fatalf("session TTLs must be preserved: %d %d", cfg.SessionTTLHours, cfg.WhitelistSessionTTLHours)
+	}
+	if cfg.SessionSecretHex == seed.SessionSecretHex {
+		t.Fatal("session secret must rotate")
+	}
+	parsed, err := ParseConfigBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := &Manager{}
+	if !mgr.VerifyPassword(parsed, "NewPass!2026") {
+		t.Fatal("new password must verify")
+	}
+	if mgr.VerifyPassword(parsed, "InitialPass!2026") {
+		t.Fatal("old password must stop working")
+	}
+
+	fresh := filepath.Join(dir, "fresh.json")
+	if err := RunSetPasswordFromReader(strings.NewReader("FreshPass!2026"), fresh); err != nil {
+		t.Fatalf("fresh reset: %v", err)
+	}
+	rawFresh, _ := os.ReadFile(fresh)
+	parsedFresh, err := ParseConfigBytes(rawFresh)
+	if err != nil || !mgr.VerifyPassword(parsedFresh, "FreshPass!2026") {
+		t.Fatalf("fresh password must verify: %v", err)
 	}
 }

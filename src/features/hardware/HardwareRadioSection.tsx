@@ -8,6 +8,7 @@ import {
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
 import {
   fetchLiveRadios,
+  type LiveApItem,
   type LiveRadioHistoryPoint,
   type LiveRadioStat,
 } from "../../engine/liveAdapter";
@@ -30,6 +31,7 @@ import {
   RadioInterferenceBarChart,
   fmtFreqGhz,
 } from "./RadioCharts";
+import { ApLoginPanel } from "./ApLoginPanel";
 
 function signalBadgeClass(dbm: number | null): string {
   const tier = classifyWifiRssi(dbm);
@@ -48,7 +50,7 @@ function bandChannelSummary(radio: LiveRadioStat | undefined, fallbackCount: num
       subText: tr("{0} 台在线", fallbackCount),
     };
   }
-  const crowded = radio.coChannelExternal >= 3 || radio.strongNeighbors >= 6;
+  const crowded = radio.coChannelExternal >= 3 || radio.strongNeighbors >= 6 || (radio.obssUtilPct ?? 0) >= 30;
   const highNoise = typeof radio.noiseFloorDbm === "number" && radio.noiseFloorDbm < 0 && radio.noiseFloorDbm >= -82;
   const busy = crowded || highNoise;
   const noisePart =
@@ -256,11 +258,17 @@ function RadioAirtimeTable({
   radioLoading,
   compact,
   onRescan,
+  aps,
+  selectedApId,
+  onSelectAp,
 }: {
   radios: LiveRadioStat[];
   radioLoading: boolean;
   compact: boolean;
   onRescan: () => void;
+  aps: LiveApItem[];
+  selectedApId: string;
+  onSelectAp: (apId: string) => void;
 }) {
   return (
     <section className="u5-m-card lg:!rounded-none lg:!border-0 lg:!bg-transparent lg:!shadow-none">
@@ -272,6 +280,29 @@ function RadioAirtimeTable({
         </button>
       </div>
 
+      {aps.length > 1 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 px-4 lg:px-0">
+          <span className="mr-1 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("查看 AP")}</span>
+          {aps.map((ap) => {
+            const active = ap.id === selectedApId;
+            const label = ap.name || ap.info?.model || ap.model || tr("锐捷 AP");
+            return (
+              <button
+                key={ap.id}
+                type="button"
+                onClick={() => onSelectAp(ap.id)}
+                title={[label, ap.ip].filter(Boolean).join(" · ")}
+                aria-pressed={active}
+                className={`u5-btn ${active ? "u5-btn-primary" : "u5-btn-secondary"} !px-2.5 !py-1`}
+              >
+                <span>{label}</span>
+                {ap.ip && <span className="u5-mono opacity-70">{ap.ip}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {compact ? (
         <div className="flex flex-col divide-y divide-[var(--u5-hairline)] px-4 pb-1">
           {radios.length === 0 ? (
@@ -280,7 +311,7 @@ function RadioAirtimeTable({
             </div>
           ) : (
             radios.map((r) => {
-              const crowded = r.coChannelExternal >= 3 || r.strongNeighbors >= 6;
+              const crowded = r.coChannelExternal >= 3 || r.strongNeighbors >= 6 || (r.obssUtilPct ?? 0) >= 30;
               return (
                 <details key={r.iface} className="group">
                   <summary className="flex cursor-pointer list-none flex-col gap-1 py-3">
@@ -311,7 +342,7 @@ function RadioAirtimeTable({
                     <span>{tr("功率 {0}", r.txPowerDbm ? `${r.txPowerDbm} dBm` : "—")}</span>
                     <span>{tr("底噪 {0}", r.noiseFloorDbm ? `${r.noiseFloorDbm} dBm` : "—")}</span>
                     <span>{tr("峰值 {0}", r.maxRateMbps ? `${Math.round(r.maxRateMbps)} Mbps` : "—")}</span>
-                    <span>{tr("邻居 {0} 个{1}", r.coChannelExternal, r.strongestDbm < 0 ? ` (${r.strongestDbm} dBm)` : "")}</span>
+                    <span>{r.obssUtilPct && r.obssUtilPct > 0 ? tr("同频占用 {0}%", r.obssUtilPct) : tr("邻居 {0} 个{1}", r.coChannelExternal, r.strongestDbm < 0 ? ` (${r.strongestDbm} dBm)` : "")}</span>
                   </div>
                 </details>
               );
@@ -352,7 +383,7 @@ function RadioAirtimeTable({
                 </tr>
               ) : (
                 radios.map((r) => {
-                  const crowded = r.coChannelExternal >= 3 || r.strongNeighbors >= 6;
+                  const crowded = r.coChannelExternal >= 3 || r.strongNeighbors >= 6 || (r.obssUtilPct ?? 0) >= 30;
                   return (
                     <tr key={r.iface}>
                       <td>
@@ -371,8 +402,10 @@ function RadioAirtimeTable({
                       <td className="u5-mono whitespace-nowrap font-medium text-[var(--u5-ink)]">
                         {r.maxRateMbps ? `${Math.round(r.maxRateMbps).toLocaleString()} Mbps` : "—"}
                       </td>
-                      <td className={`u5-mono whitespace-nowrap ${r.coChannelExternal >= 3 ? "text-[var(--u5-warn)]" : ""}`}>
-                        {tr("{0} 个{1}", r.coChannelExternal, r.strongestDbm < 0 ? ` (${r.strongestDbm} dBm)` : "")}
+                      <td className={`u5-mono whitespace-nowrap ${r.coChannelExternal >= 3 || (r.obssUtilPct ?? 0) >= 30 ? "text-[var(--u5-warn)]" : ""}`}>
+                        {r.obssUtilPct && r.obssUtilPct > 0
+                          ? tr("同频占用 {0}%", r.obssUtilPct)
+                          : tr("{0} 个{1}", r.coChannelExternal, r.strongestDbm < 0 ? ` (${r.strongestDbm} dBm)` : "")}
                       </td>
                       <td className="text-right">
                         <span
@@ -406,16 +439,28 @@ export function HardwareRadioSection({
   compact: boolean;
   onSelectClient: (id: string) => void;
 }) {
+  const [aps, setAps] = useState<LiveApItem[]>([]);
+  const [apStatusReady, setApStatusReady] = useState(false);
+  const [selectedApId, setSelectedApId] = useState("");
   const [radios, setRadios] = useState<LiveRadioStat[]>([]);
   const [radioHistory, setRadioHistory] = useState<LiveRadioHistoryPoint[]>([]);
   const [radioLoading, setRadioLoading] = useState(false);
   const [radioBand, setRadioBand] = useState<"5g" | "2.4g">("5g");
   const [wifiClientFilter, setWifiClientFilter] = useState<"all" | "5g" | "2.4g" | "iot" | "weak">("all");
+  const [apRefreshSignal, setApRefreshSignal] = useState(0);
   const radioSeq = useRef(0);
+  const selectedApRef = useRef("");
+  const loadedApRef = useRef<string | null>(null);
   useDeferPageUpdate(radioLoading);
 
-  const loadRadios = useCallback(async (force = false) => {
+  const handleApStatusChange = useCallback((next: LiveApItem[]) => {
+    setAps(next);
+    setApStatusReady(true);
+  }, []);
+
+  const loadRadios = useCallback(async (force = false, apId?: string) => {
     const seq = ++radioSeq.current;
+    const targetAp = apId !== undefined ? apId : selectedApRef.current;
     setRadioLoading(true);
     let timedOut = false;
     const guard = window.setTimeout(() => {
@@ -423,10 +468,14 @@ export function HardwareRadioSection({
       if (seq === radioSeq.current) setRadioLoading(false);
     }, 6000);
     try {
-      const res = await fetchLiveRadios(force);
-      if (!timedOut && seq === radioSeq.current && res?.ok) {
+      const res = await fetchLiveRadios(force, targetAp || undefined);
+      if (!timedOut && seq === radioSeq.current && res) {
         setRadios(res.radios ?? []);
         setRadioHistory(Array.isArray(res.history) ? res.history : []);
+        if (res.ok) {
+          // A collector run also refreshes the AP login/info strip.
+          setApRefreshSignal((n) => n + 1);
+        }
       }
     } finally {
       window.clearTimeout(guard);
@@ -434,14 +483,51 @@ export function HardwareRadioSection({
     }
   }, []);
 
-  useEffect(() => {
-    void loadRadios(false);
-    return () => {
-      radioSeq.current += 1;
-    };
-  }, [loadRadios]);
+  const selectAp = useCallback(
+    (apId: string) => {
+      const id = apId.trim();
+      if (!id || id === selectedApRef.current) return;
+      selectedApRef.current = id;
+      loadedApRef.current = id;
+      setSelectedApId(id);
+      setRadios([]);
+      setRadioHistory([]);
+      void loadRadios(false, id);
+    },
+    [loadRadios],
+  );
 
-  const wifiOnline = useMemo(
+  useEffect(() => {
+    if (!apStatusReady) return;
+    let nextId = selectedApRef.current;
+    if (aps.length > 0) {
+      if (!aps.some((ap) => ap.id === nextId && ap.hasBase)) {
+        nextId = aps.find((ap) => ap.hasBase)?.id ?? "";
+      }
+    } else {
+      nextId = "";
+    }
+    if (nextId !== selectedApRef.current) {
+      selectedApRef.current = nextId;
+      setSelectedApId(nextId);
+    }
+    // Only load when the effective AP selection changed; AP status refreshes
+    // produce new array instances without changing the selected AP.
+    if (loadedApRef.current === nextId) return;
+    loadedApRef.current = nextId;
+    setRadios([]);
+    setRadioHistory([]);
+    void loadRadios(false, nextId);
+  }, [apStatusReady, aps, loadRadios]);
+
+  useEffect(
+    () => () => {
+      radioSeq.current += 1;
+    },
+    [],
+  );
+
+  const wifiOnlineAll = useMemo(
     () =>
       snap.clients
         .filter((c) => c.online && c.band !== "wired")
@@ -452,10 +538,15 @@ export function HardwareRadioSection({
         }),
     [snap.clients],
   );
+  // Wireless client diagnostics always cover every AP, regardless of which AP
+  // is selected for the radio / spectrum panels below.
+  const wifiOnline = wifiOnlineAll;
   const weakClients = useMemo(() => wifiOnline.filter((c) => isWeakWifiRssi(c.signalDbm)), [wifiOnline]);
   const count5g = wifiOnline.filter((c) => c.band === "5g").length;
   const count24g = wifiOnline.filter((c) => c.band === "2.4g" || c.band === "iot").length;
-  const crowdedCount = radios.filter((r) => r.coChannelExternal >= 3 || r.strongNeighbors >= 6).length;
+  const crowdedCount = radios.filter(
+    (r) => r.coChannelExternal >= 3 || r.strongNeighbors >= 6 || (r.obssUtilPct ?? 0) >= 30,
+  ).length;
 
   const r5g = radios.find((r) => r.band === "5 GHz");
   const r24g = radios.find((r) => r.band === "2.4 GHz");
@@ -471,8 +562,12 @@ export function HardwareRadioSection({
         ]
       : ["-24h", "-12h", tr("现在")];
   const snrSeries = radioHistory.map((h) => (radioBand === "5g" ? h.avgSnr5g : h.avgSnr24g));
-  const nbrSeries = radioHistory.map((h) => (radioBand === "5g" ? h.coChan5g : h.coChan24g));
+  const nbrSeries = radioHistory.map((h) =>
+    radioBand === "5g" ? ((h.obss5g ?? 0) > 0 ? h.obss5g! : h.coChan5g) : ((h.obss24g ?? 0) > 0 ? h.obss24g! : h.coChan24g),
+  );
   const latestNbr = nbrSeries[nbrSeries.length - 1];
+  const latestHist = radioHistory[radioHistory.length - 1];
+  const obssMode = ((radioBand === "5g" ? latestHist?.obss5g : latestHist?.obss24g) ?? 0) > 0;
 
   const sigGreat = wifiOnline.filter((c) => classifyWifiRssi(c.signalDbm) === "excellent").length;
   const sigGood = wifiOnline.filter((c) => classifyWifiRssi(c.signalDbm) === "good").length;
@@ -544,10 +639,23 @@ export function HardwareRadioSection({
         </div>
       </section>
 
+      <ApLoginPanel
+        refreshSignal={apRefreshSignal}
+        onStatusChange={handleApStatusChange}
+        onSelectAp={selectAp}
+        onLoggedIn={() => {
+          // The login call already refreshed the backend radio cache.
+          void loadRadios(false);
+        }}
+      />
+
       <RadioAirtimeTable
         radios={radios}
         radioLoading={radioLoading}
         compact={compact}
+        aps={aps}
+        selectedApId={selectedApId}
+        onSelectAp={selectAp}
         onRescan={() => void loadRadios(true)}
       />
 
@@ -602,18 +710,20 @@ export function HardwareRadioSection({
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-[length:var(--u5-fs-sm)]">
                   <span className="font-semibold text-[var(--u5-ink)]">
-                    {tr("24h {0} 同频邻居干扰数", radioBand === "5g" ? "5 GHz" : "2.4 GHz")}
+                    {obssMode
+                      ? tr("24h {0} 同频占用", radioBand === "5g" ? "5 GHz" : "2.4 GHz")
+                      : tr("24h {0} 同频邻居干扰数", radioBand === "5g" ? "5 GHz" : "2.4 GHz")}
                   </span>
                   <span
                     className={`u5-mono text-[length:var(--u5-fs-sm)] font-medium ${
                       typeof latestNbr !== "number" || !Number.isFinite(latestNbr)
                         ? "text-[var(--u5-ink-3)]"
-                        : latestNbr > 0
+                        : (obssMode ? latestNbr >= 30 : latestNbr > 0)
                           ? "text-[var(--u5-warn)]"
                           : "text-[var(--u5-ok)]"
                     }`}
                   >
-                    {tr("当前 {0}", typeof latestNbr === "number" && Number.isFinite(latestNbr) ? tr("{0} 个", latestNbr) : "—")}
+                    {tr("当前 {0}", typeof latestNbr === "number" && Number.isFinite(latestNbr) ? (obssMode ? `${latestNbr}%` : tr("{0} 个", latestNbr)) : "—")}
                   </span>
                 </div>
                 <RadioInterferenceBarChart values={nbrSeries} xLabels={histLabels} height={112} />

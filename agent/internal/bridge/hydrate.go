@@ -350,6 +350,7 @@ func hydrateMinuteBuckets(qCtx context.Context, h Host, now time.Time) {
 		cs.Conns += uint64(g.Conns)
 		bk.Countries[g.Country] = cs
 	}
+	traffic.NormalizeHydratedMinuteBuckets(byMin)
 	h.Traffic.Mu.Lock()
 	if h.Traffic.BeforeLocked != nil {
 		h.Traffic.BeforeLocked()

@@ -2,6 +2,7 @@ import { tr } from "../../i18n/index.ts";
 import { IconChevronRight as ChevronRight } from "../../components/v5/KubaiIcons";
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
 import { HardwareGlyph } from "../../components/HardwareGlyph";
+import { OfflineTag } from "../../components/v5/OfflineTag";
 import { CapsuleSeg, WifiSignalRuler, fmtCompactRate } from "../../components/v5/UniFiPrimitives";
 import { wifiSignalTextClass } from "../../lib/signalTone";
 
@@ -379,7 +380,7 @@ export function OverviewClientsSection({
                 </div>
                 <div className="u5-mono shrink-0 text-right">
                   <div className={`text-[length:var(--u5-fs-sm)] font-medium ${ap.online ? "text-[var(--u5-ok)]" : "text-[var(--u5-ink-3)]"}`}>
-                    {ap.online ? tr("在线") : tr("离线")}
+                    {ap.online ? tr("在线") : <OfflineTag />}
                   </div>
                   <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
                     {tr("{0} 台", ap.clients5g + ap.clients24g + ap.clientsIot)}

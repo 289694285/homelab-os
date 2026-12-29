@@ -1,0 +1,2 @@
+# release scripts run on Linux/OpenWrt: keep LF line endings on every platform
+* text eol=lf

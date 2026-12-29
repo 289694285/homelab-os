@@ -213,7 +213,12 @@ func mergeIWAssocList(site *config.SiteConfig, res map[string]apClientInfo, asso
 func fetchXiaomiAPTrafficd(parent context.Context) (map[string]apClientInfo, bool) {
 	site := activeSite()
 	if site != nil {
-		if ap, ok := site.PrimaryAP(); ok && strings.EqualFold(strings.TrimSpace(ap.WebDriver), "ruijie-eweb") {
+		ap, ok := site.PrimaryAP()
+		if ok && strings.EqualFold(strings.TrimSpace(ap.WebDriver), "ruijie-eweb") {
+			return fetchRuijieAPClients(parent)
+		}
+		if !ok && len(ruijieAPTargets()) > 0 {
+			// Console-added Ruijie APs (site.json has no AP): poll their station lists via eWeb.
 			return fetchRuijieAPClients(parent)
 		}
 	}
@@ -487,7 +492,11 @@ func finalizeRadioTelemetry(order []string, byIf map[string]*RadioTelemetry, sca
 // web API; everything else uses the legacy iwinfo-over-SSH path.
 func fetchPrimaryAPRadios(parent context.Context) ([]RadioTelemetry, bool) {
 	if site := activeSite(); site != nil {
-		if ap, found := site.PrimaryAP(); found && strings.EqualFold(strings.TrimSpace(ap.WebDriver), "ruijie-eweb") {
+		ap, found := site.PrimaryAP()
+		if found && strings.EqualFold(strings.TrimSpace(ap.WebDriver), "ruijie-eweb") {
+			return fetchRuijieAPRadios(parent)
+		}
+		if !found && len(ruijieAPTargets()) > 0 {
 			return fetchRuijieAPRadios(parent)
 		}
 	}

@@ -173,6 +173,12 @@ func ruijieFreqGHz(ch int) string {
 func fetchRuijieAPRadios(parent context.Context) ([]RadioTelemetry, bool) {
 	target, ok := ruijiePrimaryTarget()
 	if !ok {
+		// Console-added APs are never "primary"; use the first eWeb target instead.
+		if targets := ruijieAPTargets(); len(targets) > 0 {
+			target, ok = targets[0], true
+		}
+	}
+	if !ok {
 		return nil, false
 	}
 	return fetchRuijieAPRadiosFor(parent, target)

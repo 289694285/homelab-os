@@ -186,7 +186,7 @@ func (a *Agent) publishTelemetryLocked() {
 	snap := TelemetrySnapshot{
 		Mode:           "live",
 		Timestamp:      time.Now().UnixMilli(),
-		APNodes:        buildAPNodesTelemetry(a.siteConfig(), clients, ports, radios),
+		APNodes:        buildAPNodesTelemetry(siteWithAddedAPs(a.siteConfig()), clients, ports, radios),
 		Switches:       buildSwitchesTelemetry(a.siteConfig()),
 		System:         sys,
 		Ports:          ports,

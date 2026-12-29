@@ -107,6 +107,48 @@ func ruijieWriteAddedAPsLocked(aps []config.APNode) error {
 	return atomicWriteFile(path, raw, 0o600)
 }
 
+// siteWithAddedAPs returns a shallow copy of site whose APNodes also contain
+// the console-added Ruijie APs (manual address entry / LAN discovery), so
+// telemetry, client association and the UI treat them like site.json APs.
+func siteWithAddedAPs(site *config.SiteConfig) *config.SiteConfig {
+	if site == nil {
+		return nil
+	}
+	added := ruijieAddedAPsSnapshot()
+	if len(added) == 0 {
+		return site
+	}
+	knownID := make(map[string]bool, len(site.APNodes))
+	knownIP := make(map[string]bool, len(site.APNodes))
+	for _, ap := range site.APNodes {
+		if id := strings.TrimSpace(ap.ID); id != "" {
+			knownID[id] = true
+		}
+		if ip := strings.TrimSpace(ap.IP); ip != "" {
+			knownIP[ip] = true
+		}
+	}
+	out := make([]config.APNode, 0, len(site.APNodes)+len(added))
+	out = append(out, site.APNodes...)
+	for _, ap := range added {
+		id := strings.TrimSpace(ap.ID)
+		if id == "" || knownID[id] {
+			continue
+		}
+		if ip := strings.TrimSpace(ap.IP); ip != "" && knownIP[ip] {
+			continue
+		}
+		knownID[id] = true
+		out = append(out, ap)
+	}
+	if len(out) == len(site.APNodes) {
+		return site
+	}
+	cp := *site
+	cp.APNodes = out
+	return &cp
+}
+
 func ruijieAddedAPsSnapshot() []config.APNode {
 	ruijieAddedAPsMu.Lock()
 	defer ruijieAddedAPsMu.Unlock()

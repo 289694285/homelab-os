@@ -7,6 +7,7 @@ import { Button } from "../ui/Primitives";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
 import { CapsuleSeg, OutlineSeg } from "../v5/UniFiPrimitives";
 import { IconSearch as Search } from "../v5/KubaiIcons";
+import { HardwareGlyph } from "../../components/HardwareGlyph";
 import {
   BluetoothDesktopTable,
   BluetoothMobileRow,
@@ -58,7 +59,10 @@ function BluetoothAliasEditor({ device, saved }: { device: BluetoothDevice; save
   );
 }
 
-export function BluetoothPanel() {
+/** Known standalone hubs discovered on the LAN (not from the bt_service.log feed). */
+export type KnownHub = { id: string; name: string; ip?: string; mac?: string };
+
+export function BluetoothPanel({ knownHubs = [] }: { knownHubs?: KnownHub[] } = {}) {
   const compact = useCompactLayout();
   const liveRefresh = useContext(LiveRefresh);
   const [feed, setFeed] = useState<{ snapshot?: BluetoothSnapshot; error: string }>({ error: "" });
@@ -98,10 +102,14 @@ export function BluetoothPanel() {
   const gatewayName = useCallback(
     (did?: string) => {
       if (!did) return "—";
+      if (did.startsWith("hub:")) {
+        const h = knownHubs.find((x) => "hub:" + x.id === did);
+        return h ? h.name : did;
+      }
       const g = gateways.find((x) => x.did === did);
       return g ? bluetoothLabel(g) : did;
     },
-    [gateways],
+    [gateways, knownHubs],
   );
 
   const counts = useMemo(() => computeBluetoothCounts(allDevices), [allDevices]);
@@ -145,7 +153,7 @@ export function BluetoothPanel() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[length:var(--u5-fs-sm)]">
-            {gateways.length > 0 && (
+            {gateways.length > 0 || knownHubs.length > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 {gateways.map((gw) => {
                   const active = gatewayFilter === gw.did;
@@ -165,8 +173,25 @@ export function BluetoothPanel() {
                     </button>
                   );
                 })}
+                {knownHubs.map((hub) => {
+                  const key = "hub:" + hub.id;
+                  const active = gatewayFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setGatewayFilter(active ? "all" : key)}
+                      title={hub.ip ? `${hub.name} (${hub.ip})` : hub.name}
+                      aria-pressed={active}
+                      className={`u5-btn u5-btn-ghost ${active ? "" : "opacity-60"}`}
+                    >
+                      <span>{hub.name}</span>
+                      <span className="u5-mono text-[length:var(--u5-fs-xs)] opacity-75">0</span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            ) : null}
 
             <button
               type="button"
@@ -209,15 +234,28 @@ export function BluetoothPanel() {
         </div>
       )}
 
-      {!snapshot && (
-        <p role="status" className="py-6 text-center text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
-          {error || tr("读取中…")}
-        </p>
-      )}
-      {snapshot && !snapshot.available && (
-        <p role="status" className="py-6 text-center text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
-          {snapshot.reason || tr("蓝牙网关不可用")}
-        </p>
+      {!snapshot?.available && (
+        <>
+          {knownHubs.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {knownHubs.map((hub) => (
+                <div key={hub.id} className="u5-m-card flex items-center gap-3 px-4 py-3">
+                  <HardwareGlyph kind="xiaomi-central-hub" />
+                  <div className="min-w-0">
+                    <div className="font-medium">{hub.name}</div>
+                    <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+                      {hub.ip ? `${hub.ip} · ` : ""}
+                      {tr("独立中枢网关，未接入蓝牙子设备日志")}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <p role="status" className="py-3 text-center text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
+            {snapshot ? snapshot.reason || tr("蓝牙网关不可用") : error || tr("读取中…")}
+          </p>
+        </>
       )}
       {snapshot?.available && filtered.length === 0 && (
         <div

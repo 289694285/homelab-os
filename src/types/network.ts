@@ -134,6 +134,7 @@ export type DeviceKind =
   | "home-assistant"
   | "smart-meter"
   | "xiaomi-gateway"
+  | "xiaomi-central-hub"
   | "aqara-hub"
   | "rice-cooker"
   | "electric-blanket"

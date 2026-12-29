@@ -5,7 +5,7 @@ import type { DeviceKind } from "../types/network";
 const ALL_DEVICE_ICON_KINDS: readonly DeviceKind[] = [
   "mac-mini", "macbook", "ipad", "watch", "iphone", "apple-tv", "homepod", "router-ap",
   "mesh-ap", "switch", "pc-tower", "laptop", "ethernet-adapter", "tv", "tv-box",
-  "home-assistant", "smart-meter", "xiaomi-gateway", "aqara-hub", "rice-cooker",
+  "home-assistant", "smart-meter", "xiaomi-gateway", "xiaomi-central-hub", "aqara-hub", "rice-cooker",
   "electric-blanket", "mosquito-liquid", "phone", "phone-xiaomi", "phone-huawei",
   "phone-samsung", "phone-oppo", "phone-vivo", "phone-pixel", "camera", "projector",
   "speaker", "speaker-screen", "ceiling-light", "ceiling-fan", "vacuum", "ac", "curtain",
@@ -77,6 +77,7 @@ export const DEVICE_ICON_GROUPS: readonly DeviceIconGroup[] = [
       { kind: "smart-hub", label: tr("智能家居网关") },
       { kind: "aqara-hub", label: tr("Aqara 网关") },
       { kind: "xiaomi-gateway", label: tr("小米网关") },
+      { kind: "xiaomi-central-hub", label: tr("小米中枢网关") },
       { kind: "smart-meter", label: tr("智能电表") },
       { kind: "smart-plug", label: tr("智能插座") },
       { kind: "wall-switch", label: tr("智能开关") },

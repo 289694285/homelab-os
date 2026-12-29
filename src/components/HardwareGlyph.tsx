@@ -1126,6 +1126,26 @@ export function HardwareGlyph({
           </svg>
         );
 
+      case "xiaomi-central-hub":
+        // Xiaomi Central Hub: white rounded cube with a top status halo and orange MI badge.
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]" aria-label={tr("小米中枢网关")}>
+            <path d="M18 9.2a9 9 0 0 1 12 0" fill="none" stroke="#0ea5e9" strokeWidth="1.3" strokeLinecap="round" opacity="0.75" />
+            <ellipse cx="24" cy="12" rx="10.5" ry="3.2" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="1.3" />
+            <rect x="10" y="13.5" width="28" height="25.5" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+            <rect x="18.5" y="19" width="11" height="11" rx="3" fill="#ff6900" />
+            <path
+              d="M21 25.5v-3.2a1.6 1.6 0 0 1 3.2 0v3.2M24.2 22.3a1.6 1.6 0 0 1 3.2 0v3.2"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <circle cx="26.9" cy="20.7" r="0.8" fill="#ffffff" />
+            <circle cx="24" cy="34" r="1.3" fill="#38bdf8" />
+          </svg>
+        );
+
       case "aqara-hub":
         // Aqara Hub M1S: white rounded cube with the green Aqara mark and status LED.
         return (

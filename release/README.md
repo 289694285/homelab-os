@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r16 | 新增「小米中枢网关」设备类型与专属图标（按 MAC `94:F8:27:64:7D:25` / 主机名 `xiaomi-gateway-hub1` 固定识别），加入手动图标选择器与四语文案；「蓝牙终端」页展示独立中枢网关条目及说明，不伪造子设备 |
 | 1.0-r15 | 新增「电子围栏」设备类型与图标（围栏立柱 + 无线电波纹），加入手动图标选择器；支持「电子围栏 / fence / geofence」关键词并按已知 MAC `CC:4D:75:9A:B5:23` 固定识别 |
 | 1.0-r14 | 设备详情页新增「修改设备图标」：可手动指定 70 余种设备造型或选「自动识别」；按 MAC 保存到 `client-icons.json`，遥测新增 `clients.icon`，`/api/v1/clients/alias` 支持 icon 参数 |
 | 1.0-r13 | 无线 AP 图标改为圆形吸顶 AP（Ruijie/Reyee 圆盘，含 Mesh 圆盘）；修复「手动添加 / 扫描局域网」锐捷 AP 的后台采集：其无线终端自动归属并带 SSID / 频段 / RSSI，`telemetry.apNodes` 与射频信息同步填充 |
@@ -83,5 +84,5 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 ## 相关仓库
 
 - 本仓库（fork，含全部定制 + APK Releases）：https://github.com/289694285/homelab-os （`custom` 分支与 `main` 同步）
-- 历史发布仓库（r10~r14 旧链接仍可用，已不再更新）：https://github.com/289694285/luci-app-homelab
+- 旧仓库 `289694285/luci-app-homelab` 已归档并删除，其 r10~r14 Release 资产已全部迁移到本仓库
 - 上游：https://github.com/imetn/homelab-os

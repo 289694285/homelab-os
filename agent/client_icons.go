@@ -17,7 +17,7 @@ var clientIconKinds = map[string]bool{
 	"mac-mini": true, "macbook": true, "ipad": true, "watch": true, "iphone": true,
 	"apple-tv": true, "homepod": true, "router-ap": true, "mesh-ap": true, "switch": true,
 	"pc-tower": true, "laptop": true, "ethernet-adapter": true, "tv": true, "tv-box": true,
-	"home-assistant": true, "smart-meter": true, "xiaomi-gateway": true, "aqara-hub": true,
+	"home-assistant": true, "smart-meter": true, "xiaomi-gateway": true, "xiaomi-central-hub": true, "aqara-hub": true,
 	"rice-cooker": true, "electric-blanket": true, "mosquito-liquid": true,
 	"phone": true, "phone-xiaomi": true, "phone-huawei": true, "phone-samsung": true,
 	"phone-oppo": true, "phone-vivo": true, "phone-pixel": true,

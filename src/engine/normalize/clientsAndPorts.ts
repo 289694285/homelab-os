@@ -186,6 +186,15 @@ export function inferDeviceProfile(
   if (/围栏|电子围栏|fence|geofence/.test(s)) {
     return { kind: "electronic-fence", zone: "iot", model: tr("电子围栏"), smartName: tr("电子围栏") };
   }
+  // Standalone Xiaomi Central Hub: pin by MAC and DHCP hostname before the generic gateway rule.
+  if (macUp === "94:F8:27:64:7D:25" || /中枢网关|central[-_ ]?hub|xiaomi[-_ ]?gateway[-_ ]?hub1/.test(s)) {
+    return {
+      kind: "xiaomi-central-hub",
+      zone: "iot",
+      model: tr("小米中枢网关"),
+      smartName: tr("小米中枢网关"),
+    };
+  }
   if (/\bmidea[._-]dc(?=[._\s-]|$)/.test(s)) return appliance("dryer", tr("美的干衣机"));
   if (/\bmidea[._-]db(?=[._\s-]|$)/.test(s)) return appliance("washer", tr("美的滚筒洗衣机"));
   if (/\bmidea[._-]ac(?=[._\s-]|$)/.test(s)) return appliance("ac", tr("美的智能空调"));

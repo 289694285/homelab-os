@@ -194,6 +194,8 @@ export interface ClientDevice {
   id: string;
   name: string;
   alias?: string;
+  /** Icon explicitly chosen for this device; absent when the icon is auto-inferred. */
+  iconOverride?: DeviceKind;
   hostname: string;
   model: string;
   mac: string;

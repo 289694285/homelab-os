@@ -383,6 +383,9 @@ func buildClientsAndIPv4Maps(
 		if alias, ok := a.clients.aliases[mac]; ok && alias != "" {
 			c.Alias = alias
 		}
+		if icon, ok := a.clients.clientIcons[mac]; ok && icon != "" {
+			c.Icon = icon
+		}
 		if ap, ok := apSnapshot[mac]; ok {
 			c.UplinkNode = ap.UplinkNode
 			c.Band = ap.Band

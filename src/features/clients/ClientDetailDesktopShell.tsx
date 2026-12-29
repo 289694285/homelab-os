@@ -5,7 +5,7 @@ import {
   IconWifi as Wifi,
 } from "../../components/v5/KubaiIcons";
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
-import { HardwareGlyph } from "../../components/HardwareGlyph";
+import { ClientIconPicker } from "./ClientIconPicker";
 import { OfflineTag } from "../../components/v5/OfflineTag";
 import type { ClientModalTab } from "../../components/v5/ClientDetailLogsPanel";
 import type { AuditWindow } from "./useClientLogs";
@@ -58,9 +58,7 @@ export function ClientDetailDesktopShell({
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--u5-r-panel)] bg-[var(--u5-subtle)]">
-            <HardwareGlyph kind={client.kind} size="md" />
-          </div>
+          <ClientIconPicker client={client} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {editingAlias ? aliasFormSlot : nameButton}

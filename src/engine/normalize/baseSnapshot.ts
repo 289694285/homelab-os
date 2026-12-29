@@ -237,6 +237,8 @@ export interface LiveTelemetryPayload {
     hostname: string;
     alias?: string;
     model?: string;
+    /** UI-chosen icon override (DeviceKind stored in client-icons.json on the agent). */
+    icon?: string;
     mdnsModel?: string;
     mdnsService?: string;
     mdnsName?: string;

@@ -25,29 +25,49 @@ func (h devicesRoutes) register(mux *http.ServeMux) {
 			return
 		}
 		var body struct {
-			MAC   string `json:"mac"`
-			Alias string `json:"alias"`
+			MAC   string  `json:"mac"`
+			Alias *string `json:"alias"`
+			Icon  *string `json:"icon"`
 		}
 		if err := decodeJSONBody(w, r, &body, 4096); err != nil {
 			writeDecodeJSONError(w, err, "bad json")
 			return
 		}
-		if body.MAC == "" {
+		if body.MAC == "" || (body.Alias == nil && body.Icon == nil) {
 			writeAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "bad json")
 			return
 		}
 		key := strings.ToUpper(body.MAC)
-		aliasVal := strings.TrimSpace(body.Alias)
-		if saveErr := a.setClientAlias(key, aliasVal); saveErr != nil {
-			log.Printf("devices: save alias for %s failed: %v", key, saveErr)
-			writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "保存别名失败")
-			return
+		if body.Icon != nil {
+			iconVal := strings.ToLower(strings.TrimSpace(*body.Icon))
+			if !validClientIconKind(iconVal) {
+				writeAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "无效的设备图标")
+				return
+			}
+			if saveErr := setClientIcon(a, key, iconVal); saveErr != nil {
+				log.Printf("devices: save icon for %s failed: %v", key, saveErr)
+				writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "保存设备图标失败")
+				return
+			}
+			a.recordAudit("operation", "info", "修改设备图标", map[string]string{
+				"mac":    key,
+				"icon":   iconVal,
+				"client": clientIP(r),
+			})
 		}
-		a.recordAudit("operation", "info", "修改设备别名", map[string]string{
-			"mac":    key,
-			"alias":  aliasVal,
-			"client": clientIP(r),
-		})
+		if body.Alias != nil {
+			aliasVal := strings.TrimSpace(*body.Alias)
+			if saveErr := a.setClientAlias(key, aliasVal); saveErr != nil {
+				log.Printf("devices: save alias for %s failed: %v", key, saveErr)
+				writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "保存别名失败")
+				return
+			}
+			a.recordAudit("operation", "info", "修改设备别名", map[string]string{
+				"mac":    key,
+				"alias":  aliasVal,
+				"client": clientIP(r),
+			})
+		}
 		a.publishTelemetryOnce()
 		writeJSON(w, map[string]any{"ok": true})
 	})

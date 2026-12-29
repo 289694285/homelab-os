@@ -177,6 +177,7 @@ type ClientTelemetry struct {
 	IP            string    `json:"ip"`
 	Hostname      string    `json:"hostname"`
 	Alias         string    `json:"alias,omitempty"`
+	Icon          string    `json:"icon,omitempty"`
 	Model         string    `json:"model,omitempty"`
 	MdnsModel     string    `json:"mdnsModel,omitempty"`
 	MdnsService   string    `json:"mdnsService,omitempty"`

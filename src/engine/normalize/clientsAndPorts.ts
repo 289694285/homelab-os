@@ -10,6 +10,7 @@ import type {
   NetworkSwitch,
 } from "../../types/network.ts";
 import { resolveMacVendor } from "../../data/ouiDatabase.ts";
+import { isDeviceIconKind } from "../../data/deviceIcons.ts";
 import {
   cleanStr,
   defaultPortMeta,
@@ -434,6 +435,8 @@ export function normalizeClients(
       if (fallback.kind !== "pc-tower") inferred = fallback;
     }
     if (decoUnits.has(mac)) inferred = { kind: "router-ap", zone: "internal", model: cleanStr(decoUnits.get(mac)?.model) };
+    const iconOverride = isDeviceIconKind(c.icon) ? c.icon : undefined;
+    if (iconOverride) inferred = { ...inferred, kind: iconOverride };
     // The friendly name a device announces over mDNS/UPnP/NetBIOS is the real
     // device name users recognise ("卧室" HomePod, "DESKTOP-XXXX", Chromecast...).
     const mdnsName = (mdns.name || "").trim();
@@ -501,6 +504,7 @@ export function normalizeClients(
       id: mac.toLowerCase().replace(/:/g, "-"),
       name: displayName,
       alias,
+      ...(iconOverride ? { iconOverride } : {}),
       hostname: hostname || ip,
       model: model || inferred.model,
       mac,

@@ -10,7 +10,7 @@ import {
   IconWifi as Wifi,
 } from "../../components/v5/KubaiIcons";
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
-import { HardwareGlyph } from "../../components/HardwareGlyph";
+import { ClientIconPicker } from "./ClientIconPicker";
 import { ConnectivityDiagnoser } from "../../components/control/ConnectivityDiagnoser";
 import type { ClientModalTab } from "../../components/v5/ClientDetailLogsPanel";
 import type { AuditWindow } from "./useClientLogs";
@@ -96,9 +96,7 @@ export function ClientDetailMobileShell({
           <div className="px-1">{aliasFormSlot}</div>
         ) : (
           <div className="flex items-center gap-3 px-1">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--u5-r-panel)] bg-[var(--u5-surface)] shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:shadow-none">
-              <HardwareGlyph kind={client.kind} size="md" />
-            </div>
+            <ClientIconPicker client={client} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 {nameButton}

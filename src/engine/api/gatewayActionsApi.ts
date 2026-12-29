@@ -260,6 +260,21 @@ export async function sendLiveClientAlias(mac: string, alias: string): Promise<b
   }
 }
 
+/** Sets a device's icon override; pass "" to return to automatic detection. */
+export async function sendLiveClientIcon(mac: string, icon: string): Promise<boolean> {
+  try {
+    const res = await httpRaw("/api/v1/clients/alias", {
+      signal: AbortSignal.timeout(10000),
+      method: "POST",
+      body: { mac, icon },
+    });
+    return await parseActionOk(res);
+  } catch (err) {
+    warnNonAbort("sendLiveClientIcon", err);
+    return false;
+  }
+}
+
 export async function sendLiveDhcpStatic(
   mac: string,
   ip: string,

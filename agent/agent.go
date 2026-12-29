@@ -155,6 +155,7 @@ type agentClientIdentity struct {
 	aliases          map[string]string
 	aliasesCorrupt   atomic.Bool
 	clientModels     map[string]string
+	clientIcons      map[string]string
 	ipToName         map[string]string
 	ipToMac          map[string]string
 	macToIPv4        map[string]string
@@ -359,6 +360,7 @@ func (a *Agent) initRuntime(cfg Config) {
 	a.sub.autopilot.onEvent = (auditRoutes{a}).auditAutopilot
 	a.loadAliases()
 	a.clients.clientModels = loadClientModels(cfg.DataDir)
+	a.clients.clientIcons = loadClientIcons(cfg.DataDir)
 	a.restoreRates()
 	a.sub.fan.RestorePersisted()
 	(opsBridge{a}).recoverPendingNikkiRollback()

@@ -2644,6 +2644,7 @@ export const EN: Record<string, string> = {
   "毛巾架": "Towel warmer",
   "电热毯": "Electric blanket",
   "电热蚊香液": "Mosquito repellent",
+  "电子围栏": "Electronic fence",
   "智能门锁": "Smart lock",
   "体脂秤": "Smart scale",
   "温湿度计": "Temp & humidity sensor",

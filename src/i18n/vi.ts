@@ -2542,6 +2542,7 @@ export const VI: Record<string, string> = {
   "毛巾架": "Giá sấy khăn",
   "电热毯": "Chăn điện",
   "电热蚊香液": "Dung dịch đuổi muỗi điện",
+  "电子围栏": "Hàng rào điện tử",
   "智能门锁": "Khóa thông minh",
   "体脂秤": "Cân thông minh",
   "温湿度计": "Cảm biến nhiệt độ & độ ẩm",

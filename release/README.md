@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r15 | 新增「电子围栏」设备类型与图标（围栏立柱 + 无线电波纹），加入手动图标选择器；支持「电子围栏 / fence / geofence」关键词并按已知 MAC `CC:4D:75:9A:B5:23` 固定识别 |
 | 1.0-r14 | 设备详情页新增「修改设备图标」：可手动指定 70 余种设备造型或选「自动识别」；按 MAC 保存到 `client-icons.json`，遥测新增 `clients.icon`，`/api/v1/clients/alias` 支持 icon 参数 |
 | 1.0-r13 | 无线 AP 图标改为圆形吸顶 AP（Ruijie/Reyee 圆盘，含 Mesh 圆盘）；修复「手动添加 / 扫描局域网」锐捷 AP 的后台采集：其无线终端自动归属并带 SSID / 频段 / RSSI，`telemetry.apNodes` 与射频信息同步填充 |
 | 1.0-r12 | 「全球流量」页新增代理软件选择器（Open-Box / OpenClash），自动探测本机已装内核（Open-Box、OpenClash、Nikki、mihomo）并读取各自配置中的控制地址与密钥；内核名 / 版本 / 网络栈 / 运行状态显示实际内核；新增 `GET/POST /api/v1/proxy/core`，选择持久化到 `proxy-core.json`；遥测新增 `mihomo.core` / `mihomo.coreLabel` |

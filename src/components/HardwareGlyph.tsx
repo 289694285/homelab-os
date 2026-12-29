@@ -1231,6 +1231,24 @@ export function HardwareGlyph({
           </svg>
         );
 
+      case "electronic-fence":
+        // Electronic geofence / perimeter alarm unit: fenced posts with radio waves.
+        return (
+          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]" aria-label={tr("电子围栏")}>
+            <rect x="9" y="10" width="30" height="28" rx="5" fill="#f0f9ff" stroke="#7dd3fc" strokeWidth="1.2" />
+            <path d="M14 17v15M24 17v15M34 17v15" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
+            <path d="M14 21h20M14 27h20M14 33h20" stroke="#cbd5e1" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="14" cy="17" r="1.8" fill="#38bdf8" />
+            <circle cx="24" cy="17" r="1.8" fill="#38bdf8" />
+            <circle cx="34" cy="17" r="1.8" fill="#38bdf8" />
+            <path d="M19 13.5a7.5 7.5 0 0 1 10 0M21 11.3a4.5 4.5 0 0 1 6 0" fill="none" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" />
+            <circle cx="24" cy="24" r="4.2" fill="#e0f2fe" stroke="#0ea5e9" strokeWidth="1.5" />
+            <circle cx="24" cy="24" r="1.7" fill="#0ea5e9" />
+            <path d="M24 13v5" stroke="#0ea5e9" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M24 29v6" stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="1.8 1.8" strokeLinecap="round" />
+          </svg>
+        );
+
       default:
         return (
           <svg viewBox="0 0 48 48" className={productClass} aria-label={tr("智能家居设备")}>

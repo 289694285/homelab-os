@@ -33,6 +33,7 @@ const BT_RULES: Array<[RegExp, DeviceKind]> = [
   [/无线开关|无线双开|\.remote\./, "wireless-switch"],
   [/开关|单开|双开|三开|控制器|\.switch\./, "wall-switch"],
   [/蚊香|驱蚊|mosquito|repellent/, "mosquito-liquid"],
+  [/围栏|电子围栏|fence|geofence/, "electronic-fence"],
   [/插座|\.plug\./, "smart-plug"],
   [/空调|\.airc\./, "ac"],
   [/窗帘|窗纱|\.curtain\./, "curtain"],
@@ -177,6 +178,13 @@ export function inferDeviceProfile(
   // no hostname, so pin the known unit by its full MAC.
   if (macUp === "64:9E:31:CA:A0:60") {
     return { kind: "mosquito-liquid", zone: "iot", model: tr("米家智能电热蚊香液"), smartName: tr("电热蚊香液") };
+  }
+  // Electronic fence unit shares a Xiaomi OUI and has no hostname; pin by full MAC.
+  if (macUp === "CC:4D:75:9A:B5:23") {
+    return { kind: "electronic-fence", zone: "iot", model: tr("电子围栏"), smartName: tr("电子围栏") };
+  }
+  if (/围栏|电子围栏|fence|geofence/.test(s)) {
+    return { kind: "electronic-fence", zone: "iot", model: tr("电子围栏"), smartName: tr("电子围栏") };
   }
   if (/\bmidea[._-]dc(?=[._\s-]|$)/.test(s)) return appliance("dryer", tr("美的干衣机"));
   if (/\bmidea[._-]db(?=[._\s-]|$)/.test(s)) return appliance("washer", tr("美的滚筒洗衣机"));

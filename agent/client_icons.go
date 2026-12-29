@@ -28,6 +28,7 @@ var clientIconKinds = map[string]bool{
 	"pedestal-fan": true, "air-purifier": true, "blender": true,
 	"wall-switch": true, "wireless-switch": true, "light-strip": true, "downlight": true,
 	"door-lock": true, "smart-toilet": true, "smart-scale": true, "window-sensor": true,
+	"electronic-fence": true,
 	"water-leak": true, "temp-sensor": true, "presence-sensor": true,
 	"appliance": true, "smart-hub": true, "console": true, "iot": true,
 }

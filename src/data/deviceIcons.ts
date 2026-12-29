@@ -13,7 +13,7 @@ const ALL_DEVICE_ICON_KINDS: readonly DeviceKind[] = [
   "washer", "dryer", "refrigerator", "pedestal-fan", "air-purifier", "blender",
   "wall-switch", "wireless-switch", "light-strip", "downlight", "door-lock",
   "smart-toilet", "smart-scale", "window-sensor", "water-leak", "temp-sensor",
-  "presence-sensor", "appliance", "smart-hub", "console", "iot",
+  "presence-sensor", "electronic-fence", "appliance", "smart-hub", "console", "iot",
 ];
 
 const KIND_SET: ReadonlySet<string> = new Set(ALL_DEVICE_ICON_KINDS);
@@ -109,6 +109,7 @@ export const DEVICE_ICON_GROUPS: readonly DeviceIconGroup[] = [
       { kind: "window-sensor", label: tr("门窗感应器") },
       { kind: "water-leak", label: tr("水浸卫士") },
       { kind: "presence-sensor", label: tr("人在传感器") },
+      { kind: "electronic-fence", label: tr("电子围栏") },
       { kind: "appliance", label: tr("家电") },
       { kind: "iot", label: tr("其他智能设备") },
     ],

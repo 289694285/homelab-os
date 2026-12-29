@@ -177,6 +177,7 @@ export type DeviceKind =
   | "water-leak"
   | "temp-sensor"
   | "presence-sensor"
+  | "electronic-fence"
   | "appliance"
   | "smart-hub"
   | "console"

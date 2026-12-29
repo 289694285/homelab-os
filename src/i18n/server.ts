@@ -98,7 +98,7 @@ export function createServerTranslator(dict: Messages): (text: string) => string
       out.push(hit.replace(/\.$/, ""));
       at = end + 1;
     }
-    return out.reduce((text, part) => text + (/^[a-z]/.test(part) ? ", " : ". ") + part);
+    return out.reduce((text, part) => text + (/^\p{Ll}/u.test(part) ? ", " : ". ") + part);
   };
 
   function translate(text: string): string {

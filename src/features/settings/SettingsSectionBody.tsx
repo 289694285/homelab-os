@@ -418,7 +418,7 @@ export function SettingsSectionBody({
 
   return (
     <div className="flex w-full max-w-[960px] flex-col gap-4 lg:gap-6">
-      <section className="u5-m-card flex flex-col gap-4 p-4 lg:!rounded-none lg:!border-0 lg:!bg-transparent lg:p-0 lg:!shadow-none">
+      <section className="u5-m-card !overflow-visible flex flex-col gap-4 p-4 lg:!rounded-none lg:!border-0 lg:!bg-transparent lg:p-0 lg:!shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="u5-sec-title">{tr("外观与固件")}</span>
           {compact ? (
@@ -447,7 +447,7 @@ export function SettingsSectionBody({
           )}
         </div>
 
-        <LanguageSetting compact={compact} />
+        <LanguageSetting />
 
         <div className="flex flex-wrap items-center justify-between gap-3 py-1 text-[length:var(--u5-fs-sm)]">
           <div>

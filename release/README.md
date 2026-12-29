@@ -2,7 +2,7 @@
 
 本目录保存 HomeLab OS（`luci-app-homelab`）OpenWrt 安装包的**打包/发布脚本**与**包内静态文件**，
 用于从本仓库源码重新打出 `luci-app-homelab-*.apk` 并上传到
-[Releases](https://github.com/289694285/luci-app-homelab/releases)。
+[Releases](https://github.com/289694285/homelab-os/releases)。
 
 仓库里**不包含**：签名私钥、GitHub token、编译产物与 APK。
 
@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r14 | 设备详情页新增「修改设备图标」：可手动指定 70 余种设备造型或选「自动识别」；按 MAC 保存到 `client-icons.json`，遥测新增 `clients.icon`，`/api/v1/clients/alias` 支持 icon 参数 |
 | 1.0-r13 | 无线 AP 图标改为圆形吸顶 AP（Ruijie/Reyee 圆盘，含 Mesh 圆盘）；修复「手动添加 / 扫描局域网」锐捷 AP 的后台采集：其无线终端自动归属并带 SSID / 频段 / RSSI，`telemetry.apNodes` 与射频信息同步填充 |
 | 1.0-r12 | 「全球流量」页新增代理软件选择器（Open-Box / OpenClash），自动探测本机已装内核（Open-Box、OpenClash、Nikki、mihomo）并读取各自配置中的控制地址与密钥；内核名 / 版本 / 网络栈 / 运行状态显示实际内核；新增 `GET/POST /api/v1/proxy/core`，选择持久化到 `proxy-core.json`；遥测新增 `mihomo.core` / `mihomo.coreLabel` |
 | 1.0-r11 | 局域网设备识别增强：mDNS 服务发现扩展、NetBIOS 名称查询、UPnP/SSDP 探测、OUI 公司全表与设备分类，界面显示真实设备名与图标 |
@@ -80,6 +81,6 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 ## 相关仓库
 
-- 本仓库（fork，含全部定制）：https://github.com/289694285/homelab-os （`custom` 分支与 `main` 同步）
-- 发布仓库（仅存放 APK 与说明）：https://github.com/289694285/luci-app-homelab
+- 本仓库（fork，含全部定制 + APK Releases）：https://github.com/289694285/homelab-os （`custom` 分支与 `main` 同步）
+- 历史发布仓库（r10~r14 旧链接仍可用，已不再更新）：https://github.com/289694285/luci-app-homelab
 - 上游：https://github.com/imetn/homelab-os

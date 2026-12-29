@@ -2,7 +2,7 @@
 """Create or update a GitHub release for the HomeLab OS APK.
 
 Token comes from --token-file, GITHUB_TOKEN or GH_TOKEN (never stored in the repo).
-The APK is uploaded to releases at 289694285/luci-app-homelab by default.
+The APK is uploaded to releases at 289694285/homelab-os by default.
 
 Example:
     GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
@@ -52,7 +52,7 @@ def call(method, url, token, payload=None, raw=None, ct="application/json"):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tag", required=True, help="release tag / package version, e.g. 1.0-r14")
-    ap.add_argument("--repo", default="289694285/luci-app-homelab", help="owner/repo that hosts the releases")
+    ap.add_argument("--repo", default="289694285/homelab-os", help="owner/repo that hosts the releases")
     ap.add_argument("--apk", default="", help="APK to upload (default: <repo root>/luci-app-homelab-<tag>.apk)")
     ap.add_argument("--notes", default="", help="release body (overrides --notes-file)")
     ap.add_argument("--notes-file", default="", help="markdown file with the release body; {size} and {sha} are expanded")

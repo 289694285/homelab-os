@@ -128,29 +128,11 @@ export function ClientsV5({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [activeClient, editingAlias, onCloseClient]);
 
-  const knownHubs = useMemo(
-    () =>
-      snap.clients
-        .filter(
-          (c) =>
-            c.mac?.toUpperCase() === "94:F8:27:64:7D:25" ||
-            /xiaomi-gateway-hub1/i.test(c.hostname ?? "") ||
-            /小米中枢网关|Xiaomi Central Hub/.test(c.name ?? ""),
-        )
-        .map((c) => ({
-          id: c.mac || c.ip || c.id,
-          name: c.name || c.alias || tr("小米中枢网关"),
-          ip: c.ip,
-          mac: c.mac,
-        })),
-    [snap.clients],
-  );
-
   if (subTab === "bluetooth") {
     return (
       <div role="tabpanel" aria-label={tr("蓝牙终端")} className="u5-page">
         <MobileGlassHeader onBack={() => onSubTabChange("list")} backLabel={tr("返回网络终端")} title={tr("蓝牙终端")} />
-        <BluetoothPanel knownHubs={knownHubs} />
+        <BluetoothPanel />
       </div>
     );
   }

@@ -2647,7 +2647,6 @@ export const EN: Record<string, string> = {
   "电热蚊香液": "Mosquito repellent",
   "电子围栏": "Electronic fence",
   "小米中枢网关": "Xiaomi Central Hub",
-  "独立中枢网关，未接入蓝牙子设备日志": "Standalone central hub (no Bluetooth device log)",
   "智能门锁": "Smart lock",
   "体脂秤": "Smart scale",
   "温湿度计": "Temp & humidity sensor",

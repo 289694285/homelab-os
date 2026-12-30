@@ -2545,7 +2545,6 @@ export const VI: Record<string, string> = {
   "电热蚊香液": "Dung dịch đuổi muỗi điện",
   "电子围栏": "Hàng rào điện tử",
   "小米中枢网关": "Trung tâm Xiaomi",
-  "独立中枢网关，未接入蓝牙子设备日志": "Trung tâm độc lập (chưa có nhật ký thiết bị Bluetooth)",
   "智能门锁": "Khóa thông minh",
   "体脂秤": "Cân thông minh",
   "温湿度计": "Cảm biến nhiệt độ & độ ẩm",

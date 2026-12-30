@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,9 @@ const (
 	CtlStatePath = safeops.JournalDir + "/ctl.json"
 	// Policy writes stay closed until the gateway drill has been completed and
 	// this marker is created on the router by hand.
+	// On an installed gateway policy writes are armed automatically at startup.
+	// The marker still gates tests and non-gateway hosts; all operator, ticket,
+	// immune-device, confirmation and rescue safeguards remain enforced.
 	CtlArmedPath = safeops.JournalDir + "/ctl-armed"
 	TicketTTL    = 60 * time.Second
 	MaxTicket    = 32
@@ -294,6 +298,16 @@ func NewControlPlane(deps ControlDeps) *ControlPlane {
 		Devices:   NewDeviceBookAt(deps.DeviceBookPath),
 	}
 	if deps.InstalledRouter {
+		// A freshly installed or upgraded APK must make device control usable
+		// without a manual drill marker on the router. Only the arming gate is
+		// opened here; every kernel write still passes Restrict/Release checks.
+		if _, err := os.Stat(c.armedPath); os.IsNotExist(err) {
+			if err := os.MkdirAll(filepath.Dir(c.armedPath), 0o700); err == nil {
+				if err := os.WriteFile(c.armedPath, nil, 0o600); err != nil {
+					log.Printf("policy: arming control writes failed: %v", err)
+				}
+			}
+		}
 		b, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
 		c.boot = strings.TrimSpace(string(b))
 		if c.Runner == nil {

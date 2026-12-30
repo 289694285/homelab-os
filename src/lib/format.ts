@@ -88,7 +88,10 @@ export function fmtGb(v: number | undefined | null): string {
   if (v >= 1024) return `${(v / 1024).toFixed(2)} TB`;
   if (v >= 100) return `${v.toFixed(0)} GB`;
   if (v >= 1) return `${v.toFixed(1)} GB`;
-  if (v > 0) return `${(v * 1024).toFixed(0)} MB`;
+  if (v > 0) {
+    const mb = v * 1024;
+    return mb >= 1 ? `${mb.toFixed(0)} MB` : `${Math.max(1, Math.round(mb * 1024))} KB`;
+  }
   return "0 B";
 }
 

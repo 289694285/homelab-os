@@ -54,6 +54,7 @@ func (a *Agent) readClients(connsByIP map[string]int) []ClientTelemetry {
 	bestByIP := selectBestClientsByIP(byMAC, apSnapshot, hasDhcpLease, neighReachable, neighFailed)
 
 	list, nextIPToName, nextIPToMac, nextMacToIPv4 := buildClientsAndIPv4Maps(a, byMAC, bestByIP, apSnapshot, neighReachable)
+	a.sub.clientAcct.Sync(list)
 	populateRouterLocalIPs(nextIPToName, a.siteConfig().RouterDisplayName())
 	applyIPv6NeighborsAndSwap(a, byMAC, nextIPToName, nextIPToMac, nextMacToIPv4, nextIPConflicts)
 

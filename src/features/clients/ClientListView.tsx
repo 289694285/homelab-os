@@ -126,7 +126,7 @@ function ClientTableRow({
   const uplinkText = resolveClientUplink(c, apNodes);
   const hasRx24 = typeof c.totalRxGb === "number" && Number.isFinite(c.totalRxGb);
   const hasTx24 = typeof c.totalTxGb === "number" && Number.isFinite(c.totalTxGb);
-  const has24 = (hasRx24 && c.totalRxGb! > 0.0005) || (hasTx24 && c.totalTxGb! > 0.0005);
+  const has24 = (hasRx24 && c.totalRxGb! > 0) || (hasTx24 && c.totalTxGb! > 0);
   const linkSpeed = c.linkSpeedMbps;
 
   return (

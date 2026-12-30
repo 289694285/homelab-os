@@ -118,6 +118,7 @@ type agentSubsystems struct {
 	auth         *AuthManager
 	services     *registry.Store
 	mdns         *mdnsDiscovery
+	clientAcct   *ClientTrafficAccounting
 }
 
 // agentRateState holds CPU/RAPL/port/WAN rate samples and WAN probe health.
@@ -340,6 +341,7 @@ func (a *Agent) initRuntime(cfg Config) {
 	dbb.initSQLiteStore(cfg.DataDir)
 	sqlitePrimary := a.sub.db != nil
 	a.sub.traffic = NewTrafficCollectorWithMode(cfg.DataDir, sqlitePrimary)
+	a.sub.clientAcct = newClientTrafficAccounting(cfg.DataDir)
 	a.sub.audit = NewClientAuditStoreWithMode(cfg.DataDir, sqlitePrimary)
 	dbb.wireSQLiteHooks()
 	a.sub.health = NewHealthHistory(cfg.DataDir, cfg.DataDir == routerDataDir && installedRouter)

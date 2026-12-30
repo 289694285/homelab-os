@@ -462,13 +462,28 @@ export function normalizeClients(
       /^[0-9a-f]{8,}$/i.test(mdnsName) ||
       /^\d{1,3}(?:\.\d{1,3}){3}$/.test(mdnsName);
     const mdnsDisplay = mdnsName && !technicalMdns ? mdnsName : "";
+    // The name collected from mDNS / SSDP / NetBIOS / OUI / device signatures.
+    // Used both for display and to fill in a missing DNS hostname.
+    const collectedName = mdnsDisplay || inferred.smartName || "";
     const displayName =
       alias ||
       (mac === "94:F8:27:64:7D:25"
         ? tr("小米中枢网关")
         : hostname && hostname !== ip
           ? hostname
-          : mdnsDisplay || inferred.smartName || ip || model || mac);
+          : collectedName || ip || model || mac);
+    const dnsHost = hostname && hostname !== ip ? `${hostname.toLowerCase()}.lan` : "";
+    const sameAsHost =
+      dnsHost !== "" &&
+      collectedName !== "" &&
+      collectedName.toLowerCase().replace(/[\s._-]+/g, "") ===
+        hostname.toLowerCase().replace(/[\s._-]+/g, "");
+    // Always include the collected name when there is one: append it to a DNS
+    // hostname, or use it outright when the device never announced a hostname.
+    const localDns =
+      dnsHost && collectedName && !sameAsHost
+        ? `${dnsHost} · ${collectedName}`
+        : dnsHost || collectedName || "";
 
     const band: AccessBand | undefined =
       c.band === "wired" || c.band === "5g" || c.band === "2.4g" || c.band === "iot" || c.band === "vpn"
@@ -531,7 +546,7 @@ export function normalizeClients(
       mac,
       ip,
       fixedIp: Boolean(c.fixedIp),
-      localDns: hostname && hostname !== ip ? `${hostname.toLowerCase()}.lan` : "--",
+      localDns,
       zone: band === "iot" || inferred.zone === "iot" ? "iot" : "internal",
       band,
       ssid: typeof c.ssid === "string" && c.ssid ? c.ssid : undefined,

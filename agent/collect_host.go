@@ -175,6 +175,11 @@ func (a *Agent) readSystem(conntrackTotal int) SystemTelemetry {
 		a.rates.mu.Unlock()
 	}
 	out.TempC = readCPUTempCPtr("/sys/class/thermal/thermal_zone*")
+	if out.TempC == nil {
+		// x86 boards without x86_pkg_temp still expose real per-core readings via
+		// the kernel coretemp driver; use the hottest core instead of a board sensor.
+		out.TempC = readCoreTempCPtr("/sys/class/hwmon")
+	}
 	if b, err := os.ReadFile("/sys/class/powercap/intel-rapl:0/energy_uj"); err == nil {
 		if uj, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64); err == nil {
 			now := time.Now()
@@ -220,6 +225,45 @@ func readCPUTempCPtr(zoneGlob string) *float64 {
 		return &v
 	}
 	return nil
+}
+
+// readCoreTempCPtr returns the hottest core from a kernel "coretemp" hwmon
+// device. Only CPU core sensors are accepted; absent/unreadable data yields nil
+// rather than fabricating a temperature from an unrelated board/PCI sensor.
+func readCoreTempCPtr(hwmonRoot string) *float64 {
+	entries, err := os.ReadDir(hwmonRoot)
+	if err != nil {
+		return nil
+	}
+	var best float64
+	found := false
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), "hwmon") {
+			continue
+		}
+		dir := filepath.Join(hwmonRoot, e.Name())
+		if readTrim(filepath.Join(dir, "name")) != "coretemp" {
+			continue
+		}
+		inputs, err := filepath.Glob(filepath.Join(dir, "temp*_input"))
+		if err != nil {
+			continue
+		}
+		for _, p := range inputs {
+			milli, err := strconv.ParseFloat(readTrim(p), 64)
+			if err != nil || milli <= 0 || milli >= 150000 {
+				continue
+			}
+			v := round1(milli / 1000.0)
+			if !found || v > best {
+				best, found = v, true
+			}
+		}
+	}
+	if !found {
+		return nil
+	}
+	return &best
 }
 
 func readTrim(p string) string {

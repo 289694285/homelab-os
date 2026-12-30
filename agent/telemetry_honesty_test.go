@@ -179,6 +179,42 @@ func TestReadCPUTempCPtrNilWhenUnavailable(t *testing.T) {
 	}
 }
 
+func TestReadCoreTempCPtrHottestCoreOnly(t *testing.T) {
+	root := t.TempDir()
+	ct := filepath.Join(root, "hwmon0")
+	if err := os.MkdirAll(ct, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(ct, "name"), []byte("coretemp\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(ct, "temp1_input"), []byte("23100\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(ct, "temp2_input"), []byte("24500\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(ct, "temp3_input"), []byte("23600\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(ct, "temp4_input"), []byte("24000\n"), 0o644)
+
+	other := filepath.Join(root, "hwmon1")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(other, "name"), []byte("acpitz\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(other, "temp1_input"), []byte("65000\n"), 0o644)
+
+	got := readCoreTempCPtr(root)
+	if got == nil || *got != 24.5 {
+		t.Fatalf("expected 24.5 hottest coretemp core, got %v", got)
+	}
+
+	empty := t.TempDir()
+	soc := filepath.Join(empty, "hwmon0")
+	if err := os.MkdirAll(soc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(soc, "name"), []byte("soc_dts0\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(soc, "temp1_input"), []byte("23000\n"), 0o644)
+	if got := readCoreTempCPtr(empty); got != nil {
+		t.Fatalf("expected nil without coretemp driver, got %.1f", *got)
+	}
+}
+
 func TestWANLatencyNullableWhenUnmeasuredOrOffline(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())

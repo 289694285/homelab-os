@@ -141,3 +141,12 @@ IP/端口/无线/测速等历史数据、SQLite 数据库、SSH 密钥、代理�
     智能电饭煲（纯白圆角机身 + 上盖横缝）、智能电表（线框六位数字窗 + 闪电圆标 + 三插脚）。
   * 新增「智能通断器」（circuit-breaker）设备类型与图标，加入手动图标选择器和四语文案。
   * 「智能空调」恢复原挂式空调 + 蓝色气流图标。
+
+1.0-r19 更新内容
+--------------
+  * 「CPU 封装」温度采集补齐 coretemp 兜底：优先 thermal_zone 的
+    x86_pkg_temp / cpu-thermal，其次取内核 coretemp 驱动的最高核心温度；
+    仍只认真实 CPU 传感器，读不到保持「—」，不拿主板或 SoC 传感器冒充。
+  * 仓库新增 docs/HARDWARE_SENSORS.md，逐项记录 CPU 封装、CPU PECI、
+    主板温度、VRM 供电、NVMe 固态、风扇转速、PWM 占空比与 CPU 功耗的
+    sysfs 采集路径和显示「—」的条件。

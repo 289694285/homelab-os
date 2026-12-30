@@ -24,6 +24,7 @@
 - **存储与容器**：磁盘健康、文件、Samba、Docker
 - **宿主机服务与 AI 接入**：在每台设备与网关下登记内网服务，支持受控作用域令牌、默认关闭的无状态 MCP 接口（`/mcp`）与标准 Agent Skills（见 [`docs/AI_ADAPTATION.md`](docs/AI_ADAPTATION.md)）
 - **安全改动**：网络改动先备份，没确认就由独立的守护进程回滚，另有 `:4443` 救援页面
+- **硬件温度与散热**：逐项自动读取内核 sysfs 传感器，读不到显示「—」而不伪造数值（采集路径见 [`docs/HARDWARE_SENSORS.md`](docs/HARDWARE_SENSORS.md)）
 
 手机和电脑都能用，支持中文、英文、越南语和深浅色。
 

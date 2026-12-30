@@ -205,3 +205,37 @@ test("a phone switch with nothing visible below it leaves no gap or trunk line",
   assert.equal(lists(noApOnB, "all"), 3);
   assert.equal(lists(noApOnB, "5g"), 2);
 });
+
+test("new devices auto-join a topology group from their collected name or kind", () => {
+  const cat = (kind, name) => types.classifyDeviceCategory({ kind, name }).key;
+  assert.equal(cat("iot", "unknown-new-device-9f"), "cat-iot");
+  assert.equal(cat("camera", "xiaomi-camera-cm10"), "cat-iot");
+  assert.equal(cat("circuit-breaker", "客厅通断器"), "cat-iot");
+  assert.equal(cat("iphone", "新手机"), "cat-personal");
+  assert.equal(cat("iot", "DESKTOP-NEW01"), "cat-personal");
+  assert.equal(cat("homepod", "卧室音箱"), "cat-media");
+  assert.equal(cat("iot", "Living Room HomePod"), "cat-media");
+  assert.equal(cat("iot", "新买的智能插座"), "cat-iot");
+});
+
+test("category group chips show device count, not wireless-router link rates", async () => {
+  const overlay = await vite.ssrLoadModule("/src/features/topology/TopologyNodeOverlay.tsx");
+  const props = {
+    ports: [], collapsed: {}, forceExpandSsids: false, narrow: false,
+    orientation: "horizontal", zoom: 1, spot: null,
+    onToggleCollapse: () => {}, onSelectClient: () => {},
+  };
+  const groupHtml = renderToStaticMarkup(createElement(overlay.TopologyNodeOverlay, {
+    ...props,
+    nodes: [{ id: "cat-iot", kind: "ssid", x: 100, y: 100, title: "智能家居 IoT", badge: "智能家居 IoT", badgeIcon: "iot", collapsedCount: 8, rxMbps: 1.53, txMbps: 7.8, online: true }],
+  }));
+  assert.match(groupHtml, /智能家居 IoT/);
+  assert.match(groupHtml, /<span[^>]*>8<\/span>/);
+  assert.doesNotMatch(groupHtml, /↑|↓/);
+  const apHtml = renderToStaticMarkup(createElement(overlay.TopologyNodeOverlay, {
+    ...props,
+    nodes: [{ id: "ap-1", kind: "ap", x: 100, y: 100, title: "AP 192.168.100.141", rxMbps: 1.53, txMbps: 7.8, online: true }],
+  }));
+  assert.match(apHtml, /↑\s*7\.8/);
+  assert.match(apHtml, /↓\s*1\.53/);
+});

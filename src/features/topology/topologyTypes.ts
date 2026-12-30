@@ -108,11 +108,22 @@ const PERSONAL_KINDS = new Set<DeviceKind>([
 const MEDIA_KINDS = new Set<DeviceKind>([
   "apple-tv",
   "tv",
+  "tv-box",
   "homepod",
   "projector",
   "speaker",
   "speaker-screen",
   "console",
+]);
+
+/** Anything recognised as a smart-home / appliance device belongs in the IoT group. */
+const IOT_KINDS = new Set<DeviceKind>([
+  "wall-switch", "wireless-switch", "smart-plug", "light-strip", "downlight", "ceiling-light", "ceiling-fan",
+  "door-lock", "window-sensor", "water-leak", "temp-sensor", "presence-sensor", "curtain", "vacuum",
+  "camera", "ac", "kettle", "water-purifier", "range-hood", "clothes-airer", "towel-warmer",
+  "washer", "dryer", "refrigerator", "pedestal-fan", "air-purifier", "blender", "smart-toilet",
+  "smart-scale", "smart-meter", "rice-cooker", "circuit-breaker", "electric-blanket", "mosquito-liquid",
+  "electronic-fence", "xiaomi-gateway", "xiaomi-central-hub", "aqara-hub", "smart-hub", "home-assistant", "iot",
 ]);
 
 export function rateLabel(rate: number | undefined, narrow: boolean): string {
@@ -135,25 +146,28 @@ export function classifyDeviceCategory(c: Pick<ClientDevice, "kind" | "alias" | 
   color: string;
   icon: "personal" | "media" | "iot";
 } {
-  if (c.kind === "wall-switch" || c.kind === "wireless-switch") {
-    return { key: "cat-iot", label: tr("智能家居 IoT"), color: "var(--u5-warn)", icon: "iot" };
-  }
   if (PERSONAL_KINDS.has(c.kind)) {
     return { key: "cat-personal", label: tr("个人终端"), color: "var(--u5-blue)", icon: "personal" };
   }
   if (MEDIA_KINDS.has(c.kind)) {
     return { key: "cat-media", label: tr("影音与音箱"), color: "var(--u5-blue)", icon: "media" };
   }
-  const label = `${c.alias || ""} ${c.name || ""}`.toLowerCase();
-  if (/(iphone|ipad|macbook|mac\b|redmi|pixel|watch|手机|电脑|笔记本|小米\s*1[0-9])/.test(label)) {
-    return { key: "cat-personal", label: tr("个人终端"), color: "var(--u5-blue)", icon: "personal" };
-  }
-  // Smart-home switches / sockets are IoT even when their hostname contains "switch" (e.g. babai-switch-t).
-  if (/(开关|插座|传感器|窗帘|门锁)/.test(label)) {
+  // Generic "iot"/"appliance" kinds let the collected name decide the group.
+  if (IOT_KINDS.has(c.kind) && c.kind !== "iot" && c.kind !== "appliance") {
     return { key: "cat-iot", label: tr("智能家居 IoT"), color: "var(--u5-warn)", icon: "iot" };
   }
-  if (/(apple tv|homepod|电视|投影|小爱|音箱|xbox|ps5|nintendo)/.test(label)) {
+  // New devices are classified from their collected name (mDNS / SSDP / NetBIOS / DHCP / OUI),
+  // so they join the right topology group automatically without manual setup.
+  const label = `${c.alias || ""} ${c.name || ""}`.toLowerCase();
+  if (/(iphone|ipad|macbook|mac\b|redmi|pixel|watch|手机|电脑|笔记本|小米\s*1[0-9]|desktop|windows|thinkpad|surface|galaxy|oneplus|oppo|vivo|huawei|honor)/.test(label)) {
+    return { key: "cat-personal", label: tr("个人终端"), color: "var(--u5-blue)", icon: "personal" };
+  }
+  if (/(apple tv|homepod|电视|投影|小爱|音箱|xbox|ps5|playstation|nintendo|chromecast|soundbar)/.test(label)) {
     return { key: "cat-media", label: tr("影音与音箱"), color: "var(--u5-blue)", icon: "media" };
+  }
+  // Smart-home switches / sockets are IoT even when their hostname contains "switch" (e.g. babai-switch-t).
+  if (/(开关|插座|传感器|窗帘|门锁|网关|中枢|电表|水表|摄像头|相机|摄像机|空调|风扇|净化器|扫地|机器人|灯泡|灯带|筒灯|电热|蚊香|饭锅|电饭煲|热水器|洗衣机|冰箱|门铃|电子围栏|通断器|switch|plug|sensor|camera|bulb|lamp|thermostat|vacuum|doorbell|outlet|hub|gateway|meter)/.test(label)) {
+    return { key: "cat-iot", label: tr("智能家居 IoT"), color: "var(--u5-warn)", icon: "iot" };
   }
   return { key: "cat-iot", label: tr("智能家居 IoT"), color: "var(--u5-warn)", icon: "iot" };
 }

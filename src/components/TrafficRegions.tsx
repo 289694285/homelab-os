@@ -14,7 +14,7 @@ import type { LiveTrafficAnalyticsResponse } from "../engine/liveAdapter";
 type Region = ReturnType<typeof trafficByRegion>["rows"][number];
 // Fixed display point for this installation, derived from HA at whole-degree
 // precision. Neither the address nor precise coordinates enter the bundle.
-const home = [406, 150];
+const home = [371, 152];
 const MAP_WIDTH = 1000;
 const MAP_HEIGHT = 402;
 const MAP_RATIO = MAP_WIDTH / MAP_HEIGHT;

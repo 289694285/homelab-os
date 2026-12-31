@@ -7,7 +7,7 @@ import {
 import { pollVisible } from "../../engine/visiblePolling";
 import { Button } from "../ui/Primitives";
 import { useConfirmedAction, useControlStatus } from "./controlHooks";
-import { armGuard, controlStore, formatRemaining, isPaused, modeLabel, releaseDevice, sameMac, statusChips, trustDevice, type ControlStatus } from "./controlModel";
+import { armGuard, controlStore, formatRemaining, modeLabel, releaseDevice, statusChips, trustDevice, type ControlStatus } from "./controlModel";
 
 /**
  * Always-on strip under the top bar. It renders nothing unless a device is
@@ -81,34 +81,19 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
               </Button>
             </div>
           ))}
-          {status.newDevices.map(d => {
-            const entry = status.devices.find(x => sameMac(x.mac, d.mac));
-            const paused = Boolean(entry && isPaused(entry.mode) && !entry.emergencySec);
-            const self = sameMac(status.operator?.mac, d.mac);
-            const canPause = Boolean(status.available && status.armed) && !self;
-            return (
-              <div key={"new-" + d.mac} className="control-row">
-                <DeviceIcon mac={d.mac} name={d.name} size={28} />
-                <button type="button" className="control-row-name" onClick={() => openDevice(d.mac)}>
-                  <span className="truncate">{d.name}</span>
-                  <span className="control-row-state u5-mono">{d.mac}{d.randomMac ? tr(" / 随机 MAC") : ""}{d.ssid ? " / " + d.ssid : ""}</span>
-                </button>
-                <div className="control-actions">
-                  <Button className="control-action" variant="secondary" onClick={() => void run(() => trustDevice(d.mac))}>{tr("信任")}</Button>
-                  <Button className="control-action" onClick={() => openDevice(d.mac)}>{tr("高级管控")}</Button>
-                  <Button className="control-action" data-net={paused ? "paused" : "ok"} variant="secondary"
-                    aria-pressed={paused} disabled={action.busy || (!paused && !canPause)}
-                    title={paused ? tr("点击恢复上网") : tr("点击暂停上网")}
-                    onClick={() => {
-                      if (paused) void run(() => releaseDevice(d.mac));
-                      else void action.request({ action: "pause", mac: d.mac, duration: "forever" }, tr("暂停 {0} 上网", d.name));
-                    }}>
-                    {paused ? tr("不能上网") : tr("正常有网")}
-                  </Button>
-                </div>
+          {status.newDevices.map(d => (
+            <div key={"new-" + d.mac} className="control-row">
+              <DeviceIcon mac={d.mac} name={d.name} size={28} />
+              <button type="button" className="control-row-name" onClick={() => openDevice(d.mac)}>
+                <span className="truncate">{d.name}</span>
+                <span className="control-row-state u5-mono">{d.mac}{d.randomMac ? tr(" / 随机 MAC") : ""}{d.ssid ? " / " + d.ssid : ""}</span>
+              </button>
+              <div className="control-actions">
+                <Button className="control-action" variant="secondary" onClick={() => void run(() => trustDevice(d.mac))}>{tr("信任")}</Button>
+                <Button className="control-action" onClick={() => openDevice(d.mac)}>{tr("高级管控")}</Button>
               </div>
-            );
-          })}
+            </div>
+          ))}
           {(limited > 0 || Boolean(status.error)) && !action.armed && (
             <div className="control-row justify-end">
               <Button className="control-action" variant="ghost" disabled={action.busy}

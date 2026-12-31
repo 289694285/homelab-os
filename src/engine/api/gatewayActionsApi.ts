@@ -162,13 +162,37 @@ export async function runLiveDnsLookup(domain: string): Promise<LiveDnsLookupRes
   }
 }
 
-export async function updateLiveMihomoRules(): Promise<boolean> {
+export interface UpdateRulesResult {
+  ok: boolean;
+  updated: number;
+  total: number;
+  error?: string;
+}
+
+export async function updateLiveMihomoRules(): Promise<UpdateRulesResult> {
   try {
     const res = await httpRaw("/api/v1/mihomo/rules/update", { method: "POST" });
-    return await parseActionOk(res);
+    let raw: unknown = null;
+    try {
+      raw = await res.json();
+    } catch (err) {
+      void err;
+    }
+    if (!res.ok || !isRecord(raw) || raw.ok !== true) {
+      const message =
+        isRecord(raw) && typeof raw.error === "string" && raw.error
+          ? raw.error
+          : tr("更新规则失败");
+      return { ok: false, updated: 0, total: 0, error: message };
+    }
+    return {
+      ok: true,
+      updated: typeof raw.updated === "number" ? raw.updated : 0,
+      total: typeof raw.total === "number" ? raw.total : 0,
+    };
   } catch (err) {
     warnNonAbort("updateLiveMihomoRules", err);
-    return false;
+    return { ok: false, updated: 0, total: 0, error: tr("更新规则失败") };
   }
 }
 

@@ -8,6 +8,7 @@ import { flowTarget, windowTotals, type ProxySubTab } from "../../features/proxy
 import { ProxyOverviewTab } from "../../features/proxy/ProxyOverviewTab";
 import { ProxyPolicyTab } from "../../features/proxy/ProxyPolicyTab";
 import { ProxyFlowsTab } from "../../features/proxy/ProxyFlowsTab";
+import type { UpdateRulesResult } from "../../engine/api/gatewayActionsApi";
 
 export type { ProxySubTab };
 export { flowTarget, windowTotals };
@@ -20,7 +21,7 @@ interface ProxyV5Props {
   onChangeMode: (mode: MihomoMode) => Promise<void>;
   onSelectProxy: (group: string, node: string) => Promise<void>;
   onTestDelay: (nodeName?: string) => Promise<void>;
-  onUpdateRules: () => Promise<void>;
+  onUpdateRules: () => Promise<UpdateRulesResult>;
   onTerminateFlow: (id: string) => Promise<void>;
 }
 
@@ -59,6 +60,7 @@ export function ProxyV5({
   const compact = useCompactLayout();
   const [flowQuery, setFlowQuery] = useState(initialFlowQuery);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [updateNote, setUpdateNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
   useEffect(() => {
     if (subTab === "flows" && initialFlowQuery) {
@@ -84,8 +86,21 @@ export function ProxyV5({
   const runUpdateRules = async () => {
     if (busyAction !== null) return;
     setBusyAction("rules");
+    setUpdateNote(null);
     try {
-      await onUpdateRules();
+      const result = await onUpdateRules();
+      if (result.ok) {
+        setUpdateNote({
+          tone: "ok",
+          text: result.total > 0
+            ? tr("已更新 {0} / {1} 个规则集", result.updated, result.total)
+            : tr("当前没有可更新的规则集"),
+        });
+      } else {
+        setUpdateNote({ tone: "bad", text: result.error || tr("更新规则失败") });
+      }
+    } catch (err) {
+      setUpdateNote({ tone: "bad", text: err instanceof Error ? err.message : tr("更新规则失败") });
     } finally {
       setBusyAction(null);
     }
@@ -119,6 +134,7 @@ export function ProxyV5({
           compact={compact}
           totalRules={totalRules}
           busyAction={busyAction}
+          updateNote={updateNote}
           onSubTabChange={onSubTabChange}
           onChangeMode={onChangeMode}
           onSelectProxy={onSelectProxy}

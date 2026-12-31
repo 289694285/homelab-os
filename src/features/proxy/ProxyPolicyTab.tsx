@@ -260,6 +260,7 @@ interface PolicyViewSharedProps {
   selectionMap: Map<string, string>;
   switchingGroupId: string | null;
   busyAction: string | null;
+  updateNote: { tone: "ok" | "bad"; text: string } | null;
   analytics24h: LiveTrafficAnalyticsResponse | null;
   analyticsLoading: boolean;
   onChangeMode: (mode: MihomoMode) => Promise<void>;
@@ -529,6 +530,7 @@ function PolicyDesktopView({
   selectionMap,
   switchingGroupId,
   busyAction,
+  updateNote,
   analytics24h,
   analyticsLoading,
   onChangeMode,
@@ -688,6 +690,16 @@ function PolicyDesktopView({
           )}
 
           <div className="flex shrink-0 items-center gap-2">
+            {updateNote && (
+              <span
+                role="status"
+                className={`text-[length:var(--u5-fs-xs)] ${
+                  updateNote.tone === "ok" ? "text-[var(--u5-ok)]" : "text-[var(--u5-bad)]"
+                }`}
+              >
+                {updateNote.text}
+              </span>
+            )}
             <button
               type="button"
               disabled={busyAction !== null}
@@ -771,6 +783,7 @@ function PolicyMobileView({
   selectionMap,
   switchingGroupId,
   busyAction,
+  updateNote,
   openGroups,
   setOpenGroups,
   bulkOpen,
@@ -845,6 +858,16 @@ function PolicyMobileView({
 
       {bulkOpen && (
         <div className="flex items-center justify-end gap-2">
+          {updateNote && (
+            <span
+              role="status"
+              className={`mr-auto text-[length:var(--u5-fs-xs)] ${
+                updateNote.tone === "ok" ? "text-[var(--u5-ok)]" : "text-[var(--u5-bad)]"
+              }`}
+            >
+              {updateNote.text}
+            </span>
+          )}
           <button
             type="button"
             disabled={busyAction !== null}
@@ -1002,6 +1025,7 @@ interface ProxyPolicyTabProps {
   compact: boolean;
   totalRules: number;
   busyAction: string | null;
+  updateNote: { tone: "ok" | "bad"; text: string } | null;
   onSubTabChange: (tab: ProxySubTab) => void;
   onChangeMode: (mode: MihomoMode) => Promise<void>;
   onSelectProxy: (group: string, node: string) => Promise<void>;
@@ -1015,6 +1039,7 @@ export function ProxyPolicyTab({
   compact,
   totalRules,
   busyAction,
+  updateNote,
   onSubTabChange,
   onChangeMode,
   onSelectProxy,
@@ -1108,6 +1133,7 @@ export function ProxyPolicyTab({
     selectionMap,
     switchingGroupId,
     busyAction,
+    updateNote,
     analytics24h: analytics24h.data,
     analyticsLoading: analytics24h.loading,
     onChangeMode,

@@ -89,6 +89,23 @@
 .u5-tile-soft .control-field, .u5-detail-card .control-field { min-height: 44px; padding-block: 6px; }
 .u5-tile-soft .control-label, .u5-detail-card .control-label { color: var(--u5-ink); }
 .control-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* New-device row toggle: green means the device can reach the internet, red means it is paused. */
+.control-action[data-net="ok"] {
+  background: var(--u5-ok-soft);
+  color: var(--u5-ok);
+  border: 1px solid color-mix(in srgb, var(--u5-ok) 32%, transparent);
+}
+.control-action[data-net="ok"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--u5-ok) 18%, transparent);
+}
+.control-action[data-net="paused"] {
+  background: var(--u5-bad-soft);
+  color: var(--u5-bad);
+  border: 1px solid color-mix(in srgb, var(--u5-bad) 32%, transparent);
+}
+.control-action[data-net="paused"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--u5-bad) 18%, transparent);
+}
 
 .control-diag { padding: 16px; }
 .control-diag--embedded { margin-top: 0; border-top: none; padding: 0; }

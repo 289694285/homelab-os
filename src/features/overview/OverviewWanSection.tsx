@@ -287,25 +287,32 @@ export function OverviewWanSection({
   onOpenEvents,
 }: OverviewWanSidebarProps) {
   const [recentEvents, setRecentEvents] = useState<TopologyEvent[]>([]);
-  // Inline detail for a tapped routing category. Null = collapsed.
+  // 24h app categories: stable list (live 2s connection poll drops categories the
+  // moment their active conns hit 0), and the source for the inline detail panel.
+  const [analyticsCats, setAnalyticsCats] = useState<LiveAppCategorySummary[]>([]);
+  const [analyticsLoaded, setAnalyticsLoaded] = useState(false);
   const [openApp, setOpenApp] = useState<string | null>(null);
-  const [appDetail, setAppDetail] = useState<LiveAppCategorySummary | null>(null);
-  const [appDetailLoading, setAppDetailLoading] = useState(false);
   useEffect(() => {
-    if (!openApp) {
-      setAppDetail(null);
-      return;
-    }
-    const ctl = new AbortController();
-    setAppDetailLoading(true);
-    void fetchLiveTrafficAnalytics("24h", "", "", ctl.signal).then((res) => {
-      if (ctl.signal.aborted) return;
-      const hit = res?.appInsights?.categories?.find((c) => c.id === openApp) ?? null;
-      setAppDetail(hit);
-      setAppDetailLoading(false);
-    });
-    return () => ctl.abort();
-  }, [openApp]);
+    let stopped = false;
+    let timer: number | undefined;
+    const tick = async (signal?: AbortSignal) => {
+      const res = await fetchLiveTrafficAnalytics("24h", "", "", signal);
+      if (stopped) return;
+      setAnalyticsCats(res?.appInsights?.categories ?? []);
+      setAnalyticsLoaded(true);
+    };
+    void tick();
+    timer = window.setInterval(() => {
+      if (!document.hidden) void tick();
+    }, 60_000);
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearInterval(timer);
+    };
+  }, []);
+  const appDetail: LiveAppCategorySummary | null = openApp
+    ? (analyticsCats.find((c) => c.id === openApp) ?? null)
+    : null;
   useEffect(() => {
     let stopped = false;
     let timer: number | undefined;
@@ -341,7 +348,14 @@ export function OverviewWanSection({
           warn: ev.severity === "warning" || ev.severity === "critical",
         }));
   const routingItems =
-    liveApps.length > 0
+    analyticsCats.length > 0
+      ? analyticsCats.slice(0, 8).map((c) => ({
+          id: c.id,
+          label: c.label,
+          color: c.color,
+          conns: c.conns,
+        }))
+      : liveApps.length > 0
       ? liveApps.slice(0, 6)
       : snap.appTraffic.slice(0, 6).map((a) => ({
           id: a.id,
@@ -547,7 +561,7 @@ export function OverviewWanSection({
         </div>
         {openApp !== null && (
           <div className="flex flex-col gap-1 rounded-[var(--u5-r-sm)] border border-[var(--u5-hairline)] px-2.5 py-2">
-            {appDetailLoading ? (
+            {!analyticsLoaded ? (
               <span className="py-1 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("正在加载…")}</span>
             ) : !appDetail ? (
               <span className="py-1 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("24 小时内暂无该分类流量")}</span>

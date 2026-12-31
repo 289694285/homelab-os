@@ -204,8 +204,12 @@ export function mergeLiveTelemetry(
   const mihomoRaw =
     live?.mihomo && typeof live.mihomo === "object" && !Array.isArray(live.mihomo) ? live.mihomo : undefined;
   // Which local proxy core the agent is talking to (Open-Box / OpenClash / ...).
+  // Older agents do not report coreLabel; infer it from the core version string.
+  const mihomoVersion = typeof mihomoRaw?.version === "string" ? mihomoRaw.version : "";
   const coreLabel =
-    typeof mihomoRaw?.coreLabel === "string" && mihomoRaw.coreLabel.trim() ? mihomoRaw.coreLabel.trim() : "Nikki";
+    typeof mihomoRaw?.coreLabel === "string" && mihomoRaw.coreLabel.trim() ? mihomoRaw.coreLabel.trim()
+    : /openclash/i.test(mihomoVersion) ? "OpenClash"
+    : "OpenBox";
   const coreStack = mihomoRaw?.core === "openbox" ? "tun" : "tproxy";
   const proxiesMap =
     mihomoRaw?.proxies && typeof mihomoRaw.proxies === "object" && !Array.isArray(mihomoRaw.proxies)

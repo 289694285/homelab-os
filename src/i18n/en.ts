@@ -1118,8 +1118,6 @@ export const EN: Record<string, string> = {
   // engine/api/gatewayActionsApi.ts
   "节点测速响应": "Node speed test response",
   "DNS 查询": "DNS query",
-  "Nikki 控制": "Nikki control",
-  "Nikki 规则": "Nikki rules",
   "保存失败 (HTTP {0})": "Save failed (HTTP {0})",
   "服务端返回无效响应": "Invalid response from server",
   "SQM 变更响应": "SQM change response",
@@ -1174,8 +1172,6 @@ export const EN: Record<string, string> = {
   "智能家居中枢 (米家 / HomeKit)": "Smart home hub (Mijia / HomeKit)",
   "网盘聚合与 WebDAV (Infuse)": "Cloud drive aggregator & WebDAV (Infuse)",
   "WAN 未拨号": "WAN not connected",
-  "未启动 (Nikki 已停止)": "Not running (Nikki stopped)",
-  "随 Nikki/OpenClash/OpenBox 代理分流": "Follows Nikki / OpenClash / OpenBox proxy routing",
   // engine/normalize/clientsAndPorts.ts
   "智能灯带": "Smart LED strip",
   "无线开关": "Wireless switch",
@@ -2191,7 +2187,7 @@ export const EN: Record<string, string> = {
   "腾讯 DNSPod": "Tencent DNSPod",
   "百度公共 DNS": "Baidu DNS",
   "随 Open-Box 代理分流": "Follows Open-Box routing",
-  "随 Nikki 代理分流": "Follows Nikki routing",
+  "随 Open-Box/OpenClash 代理分流": "Follows Open-Box / OpenClash routing",
   "随 OpenClash 代理分流": "Follows OpenClash routing",
   "Tailscale 子网路由": "Tailscale subnet router",
   "在线托管中": "Online",

@@ -352,7 +352,6 @@ export function SettingsSectionBody({
     ];
     const dnsGlobalOptions = [
       { value: tr("随 Open-Box 代理分流"), label: tr("随 Open-Box 代理分流") },
-      { value: tr("随 Nikki 代理分流"), label: tr("随 Nikki 代理分流") },
       { value: tr("随 OpenClash 代理分流"), label: tr("随 OpenClash 代理分流") },
       { value: "DoH/DoT", label: "DoH/DoT" },
     ];

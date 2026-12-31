@@ -61,7 +61,6 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
     setReleasing(null);
     void run(() => releaseDevice(mac));
   };
-  const limited = status.devices.filter(d => d.mode !== "guard").length;
 
   return (
     <section className="control-bar" aria-label={tr("活跃控制")}>
@@ -116,14 +115,6 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
               </div>
             );
           })}
-          {(limited > 0 || Boolean(status.error)) && !action.armed && (
-            <div className="control-row justify-end">
-              <Button className="control-action" variant="ghost" disabled={action.busy}
-                onClick={() => void action.request({ action: "clear" }, tr("解除全部设备限制"))}>
-                {tr("解除全部限制")}
-              </Button>
-            </div>
-          )}
           {action.armed && (
             <div className="control-confirm" role="group" aria-label={tr("确认操作")}>
               <span className="control-confirm-text">{action.armed.label}</span>

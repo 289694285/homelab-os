@@ -247,7 +247,7 @@ export const TrafficRegions = memo(function TrafficRegions({
           {rows.map(row => <g key={row.code} opacity={selected && selected !== row.code ? .1 : 1}>
             <RouteBundle row={row} peak={peak} />
           </g>)}
-          <g transform={`translate(${home.join(" ")})`} fill="var(--u5-ink)">
+          <g transform={`translate(${home.join(" ")}) scale(0.5)`} fill="var(--u5-ink)">
             <title>{tr("家庭网关")}</title>
             <circle r="20" opacity=".12" />
             <circle r="12" stroke="var(--u5-surface)" strokeWidth="3" />

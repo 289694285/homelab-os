@@ -221,6 +221,7 @@ export interface LiveTelemetryPayload {
     device: string;
     filesystem?: string;
     role?: string;
+    interface?: string;
     usedGb: number;
     totalGb: number;
     tempC: number;

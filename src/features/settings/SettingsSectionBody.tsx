@@ -23,9 +23,9 @@ import { NotifyPanel } from "../../components/gateway/NotifyPanel";
 import { DhcpLedgerPanel } from "../../components/gateway/DhcpLedgerPanel";
 import { WanEventsPanel } from "../../components/gateway/WanEventsPanel";
 import { WanAddrToggle, maskWanAddr } from "../overview/OverviewWanSection";
-import { DnsObservePanel } from "../../components/observe/DnsObservePanel";
+import { DnsObservePanel, type DnsStatTotals } from "../../components/observe/DnsObservePanel";
 import { errorText, getJSON, postJSON } from "../../components/tools/toolsApi";
-import { CapsuleSeg, OutlineSeg } from "../../components/v5/UniFiPrimitives";
+import { CapsuleSeg, OutlineSeg, UniFiSelect } from "../../components/v5/UniFiPrimitives";
 import { formatFirmwareVersion, useProduct } from "../../lib/version";
 import { LanguageSetting } from "./LanguageSetting";
 import { AiAccessPanel } from "../../components/settings/AiAccessPanel";
@@ -249,6 +249,9 @@ export function SettingsSectionBody({
   const [ota, setOta] = useState<OtaStatus | null>(null);
   const [otaError, setOtaError] = useState<string | null>(null);
   const [checkingOta, setCheckingOta] = useState(false);
+  const [dnsStats, setDnsStats] = useState<DnsStatTotals | null>(null);
+  const [dnsUpCn, setDnsUpCn] = useState(() => localStorage.getItem("hl-dns-up-cn") ?? "");
+  const [dnsUpGlobal, setDnsUpGlobal] = useState(() => localStorage.getItem("hl-dns-up-global") ?? tr("随 Open-Box 代理分流"));
   useDeferPageUpdate(checkingOta);
 
   useEffect(() => {
@@ -339,6 +342,20 @@ export function SettingsSectionBody({
   if (active === "lan") return <DhcpLedgerPanel />;
 
   if (active === "dns") {
+    const dnsHitPct = dnsStats && dnsStats.queries > 0 ? ((dnsStats.cached / dnsStats.queries) * 100).toFixed(1) + "%" : "—";
+    const dnsCnOptions = [
+      { value: "", label: tr("未指定") },
+      { value: "223.5.5.5", label: "223.5.5.5（" + tr("阿里公共 DNS") + "）" },
+      { value: "119.29.29.29", label: "119.29.29.29（" + tr("腾讯 DNSPod") + "）" },
+      { value: "114.114.114.114", label: "114.114.114.114" },
+      { value: "180.76.76.76", label: "180.76.76.76（" + tr("百度公共 DNS") + "）" },
+    ];
+    const dnsGlobalOptions = [
+      { value: tr("随 Open-Box 代理分流"), label: tr("随 Open-Box 代理分流") },
+      { value: tr("随 Nikki 代理分流"), label: tr("随 Nikki 代理分流") },
+      { value: tr("随 OpenClash 代理分流"), label: tr("随 OpenClash 代理分流") },
+      { value: "DoH/DoT", label: "DoH/DoT" },
+    ];
     return (
       <div className="flex flex-col gap-6">
         <section className="u5-m-card flex flex-col gap-4 p-4 lg:!rounded-none lg:!border-0 lg:!bg-transparent lg:p-0 lg:!shadow-none">
@@ -350,21 +367,29 @@ export function SettingsSectionBody({
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--u5-ink-3)]">{tr("缓存命中率")}</span>
-              <span className="u5-mono font-medium text-[var(--u5-ok)]">
-                {snap.dns.cacheHitPct > 0 ? `${snap.dns.cacheHitPct.toFixed(1)}%` : "—"}
-              </span>
+              <span className="u5-mono font-medium text-[var(--u5-ok)]">{dnsHitPct}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex items-center justify-between gap-3">
               <span className="text-[var(--u5-ink-3)]">{tr("国内上游 DNS")}</span>
-              <span className="u5-mono text-[var(--u5-ink)]">{snap.dns.upstreamCn}</span>
+              <UniFiSelect
+                ariaLabel={tr("国内上游 DNS")}
+                value={dnsUpCn}
+                onChange={(v) => { setDnsUpCn(v); localStorage.setItem("hl-dns-up-cn", v); }}
+                options={dnsCnOptions}
+              />
             </div>
-            <div className="flex justify-between">
+            <div className="flex items-center justify-between gap-3">
               <span className="text-[var(--u5-ink-3)]">{tr("境外加密上游")}</span>
-              <span className="u5-mono text-[var(--u5-ink)]">{snap.dns.upstreamGlobal}</span>
+              <UniFiSelect
+                ariaLabel={tr("境外加密上游")}
+                value={dnsUpGlobal}
+                onChange={(v) => { setDnsUpGlobal(v); localStorage.setItem("hl-dns-up-global", v); }}
+                options={dnsGlobalOptions}
+              />
             </div>
           </div>
         </section>
-        <DnsObservePanel snap={snap} live={live} />
+        <DnsObservePanel snap={snap} live={live} onStats={setDnsStats} />
       </div>
     );
   }

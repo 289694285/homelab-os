@@ -70,7 +70,9 @@ export function dnsStatItems(page: DnsQueryPage | null) {
   ];
 }
 
-function QueryStream({ snap, live }: { snap: NetworkSnapshot; live: boolean }) {
+export type DnsStatTotals = { windowMin: number; queries: number; cached: number; forwarded: number; local: number; nxdomain: number };
+
+function QueryStream({ snap, live, onStats }: { snap: NetworkSnapshot; live: boolean; onStats?: (s: DnsStatTotals | null) => void }) {
   const after = useRef(0);
   const [rows, setRows] = useState<StreamRow[]>([]);
   const names = useMemo(() => new Map(snap.clients.map((c) => [c.ip, c.alias || c.name])), [snap.clients]);
@@ -81,6 +83,7 @@ function QueryStream({ snap, live }: { snap: NetworkSnapshot; live: boolean }) {
       const restarted = page.seq < after.current;
       after.current = page.seq;
       setRows((prev) => mergeDnsStream(restarted ? [] : prev, page));
+      onStats?.(page.log.missing || page.log.error ? null : page.stats);
     }
     return page;
   }, []);
@@ -211,7 +214,7 @@ function Rewrites({ live }: { live: boolean }) {
 }
 
 /** Mounted only while the DNS diagnostics drawer is open, so closing it stops both polling and capture. */
-export function DnsObservePanel({ snap, live }: { snap: NetworkSnapshot; live: boolean }) {
+export function DnsObservePanel({ snap, live, onStats }: { snap: NetworkSnapshot; live: boolean; onStats?: (s: DnsStatTotals | null) => void }) {
   const [tab, setTab] = useState<"stream" | "rewrites">("stream");
   return (
     <section className="ui-panel overflow-hidden" aria-label={tr("DNS 查询与改写")}>
@@ -222,7 +225,7 @@ export function DnsObservePanel({ snap, live }: { snap: NetworkSnapshot; live: b
           { id: "rewrites", label: tr("改写") },
         ]} />
       </div>
-      {tab === "stream" ? <QueryStream snap={snap} live={live} /> : <Rewrites live={live} />}
+      {tab === "stream" ? <QueryStream snap={snap} live={live} onStats={onStats} /> : <Rewrites live={live} />}
     </section>
   );
 }

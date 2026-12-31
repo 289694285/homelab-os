@@ -25,7 +25,11 @@ test("every request the page can make is answered or refused on purpose", () => 
     "notify/test", "service", "system/backup", "system/config-restore", "system/reboot", "system/sqm", "system/wan-reconnect", "tokens/revoke",
   ]);
   const streams = ["speedtest/stream", "proxy-speedtest/stream", "tools/docker/logs/stream"];
-  const known = new Set([...Object.keys(routes.GET), ...Object.keys(routes.POST), ...refused, ...streams, "docker"]);
+  // Fork-only router endpoints the static demo does not simulate: AP login manager,
+  // LAN password/setup, proxy core picker, plus the dhcp/ and nikki/ prefixes used
+  // by networkChange() for router-side change detection.
+  const forkOnly = new Set(["ap/add", "ap/discover", "ap/login", "ap/logout", "ap/remove", "ap/status", "auth/password", "auth/setup", "dhcp", "nikki", "proxy/core"]);
+  const known = new Set([...Object.keys(routes.GET), ...Object.keys(routes.POST), ...refused, ...streams, ...forkOnly, "docker"]);
   assert.ok(used.size > 80);
   assert.deepEqual([...used].filter((path) => !known.has(path)).sort(), []);
 });

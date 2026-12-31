@@ -26,8 +26,12 @@ const (
 	// NoticeOfflineTTL forgets a pending new-device notice after the device has
 	// been offline for this long, deleting every record kept for it.
 	NoticeOfflineTTL = 48 * time.Hour
+	// KnownOfflineTTL forgets a trusted device after it has been offline for
+	// this long, deleting every record kept for it so a returning device is
+	// discovered as new again.
+	KnownOfflineTTL = 90 * 24 * time.Hour
 	// noticeSeenPersistInterval limits how often last-seen is written to disk
-	// while a pending device stays online.
+	// while a pending or trusted device stays online.
 	noticeSeenPersistInterval = 5 * time.Minute
 )
 
@@ -67,6 +71,7 @@ type DeviceBook struct {
 	Seeded    bool              `json:"seeded"`
 	Roles     map[string]string `json:"roles"`
 	Known     map[string]int64  `json:"known"`
+	Seen      map[string]int64  `json:"seen,omitempty"`    // last online time of trusted devices
 	Pending   []Notice          `json:"pending,omitempty"` // at most MaxNotices
 	announced map[string]bool   // audited once per address
 	unsaved   bool              // observations not on disk yet
@@ -75,7 +80,7 @@ type DeviceBook struct {
 
 // NewDeviceBookAt loads control-devices.json from an exact file path (empty = in-memory).
 func NewDeviceBookAt(path string) *DeviceBook {
-	b := &DeviceBook{path: path, Roles: map[string]string{}, Known: map[string]int64{}}
+	b := &DeviceBook{path: path, Roles: map[string]string{}, Known: map[string]int64{}, Seen: map[string]int64{}}
 	if b.path == "" {
 		return b
 	}
@@ -99,6 +104,7 @@ func NewDeviceBookAt(path string) *DeviceBook {
 		Seeded  bool              `json:"seeded"`
 		Roles   map[string]string `json:"roles"`
 		Known   map[string]int64  `json:"known"`
+		Seen    map[string]int64  `json:"seen,omitempty"`
 		Pending []Notice          `json:"pending,omitempty"`
 	}
 	if err := json.Unmarshal(raw, &loaded); err != nil {
@@ -112,6 +118,9 @@ func NewDeviceBookAt(path string) *DeviceBook {
 	}
 	if loaded.Known != nil {
 		b.Known = loaded.Known
+	}
+	if loaded.Seen != nil {
+		b.Seen = loaded.Seen
 	}
 	b.Pending = loaded.Pending
 	return b
@@ -145,13 +154,13 @@ func (b *DeviceBook) saveLocked() error {
 
 // updateLocked applies change and persists it. Any failure leaves the book as it was.
 func (b *DeviceBook) updateLocked(change func() error) error {
-	roles, known, pending := maps.Clone(b.Roles), maps.Clone(b.Known), slices.Clone(b.Pending)
+	roles, known, seen, pending := maps.Clone(b.Roles), maps.Clone(b.Known), maps.Clone(b.Seen), slices.Clone(b.Pending)
 	err := change()
 	if err == nil {
 		err = b.saveLocked()
 	}
 	if err != nil {
-		b.Roles, b.Known, b.Pending = roles, known, pending
+		b.Roles, b.Known, b.Seen, b.Pending = roles, known, seen, pending
 		return err
 	}
 	b.unsaved = false
@@ -197,6 +206,7 @@ func (b *DeviceBook) pendingLocked(mac string) int {
 func (b *DeviceBook) forgetLocked(mac string) {
 	delete(b.Roles, mac)
 	delete(b.Known, mac)
+	delete(b.Seen, mac)
 	delete(b.announced, mac)
 }
 
@@ -215,8 +225,10 @@ func (b *DeviceBook) knowLocked(mac string) {
 			}
 		}
 		delete(b.Known, oldest)
+		delete(b.Seen, oldest)
 	}
 	b.Known[mac] = time.Now().Unix()
+	b.Seen[mac] = time.Now().Unix()
 }
 
 // Trust acknowledges a MAC address, removes any pending notice for it and, when role
@@ -341,6 +353,30 @@ func (c *ControlPlane) ObserveDevices(clients []model.ClientTelemetry) {
 	ttlSec := int64(NoticeOfflineTTL / time.Second)
 	persistSec := int64(noticeSeenPersistInterval / time.Second)
 	bookDirty := false
+	// Refresh last-seen for trusted devices that are online, and forget those
+	// that have been offline longer than KnownOfflineTTL: every record is
+	// deleted so a returning device is discovered as new again. Devices known
+	// from an older file start their countdown when first observed offline.
+	knownTTLSec := int64(KnownOfflineTTL / time.Second)
+	for mac := range b.Known {
+		if online[mac] {
+			if last := b.Seen[mac]; last == 0 || nowUnix-last >= persistSec {
+				b.Seen[mac] = nowUnix
+				bookDirty = true
+			}
+			continue
+		}
+		last := b.Seen[mac]
+		if last == 0 {
+			b.Seen[mac] = nowUnix
+			bookDirty = true
+			continue
+		}
+		if nowUnix-last > knownTTLSec {
+			b.forgetLocked(mac)
+			bookDirty = true
+		}
+	}
 	kept := b.Pending[:0]
 	for _, n := range b.Pending {
 		if online[n.MAC] {

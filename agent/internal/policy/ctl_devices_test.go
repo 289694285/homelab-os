@@ -125,6 +125,74 @@ func TestPendingNoticeExpiresAfter48hOffline(t *testing.T) {
 	}
 }
 
+func TestTrustedDeviceForgottenAfter90dOffline(t *testing.T) {
+	c, _, _, aud := testControl(t, true)
+	baseline := model.ClientTelemetry{MAC: tKid, IP: "192.0.2.77", Online: true, Hostname: "kid"}
+	tv := model.ClientTelemetry{MAC: "02:00:00:00:03:10", IP: "192.0.2.91", Online: true, Hostname: "TV"}
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	c.ObserveDevices([]model.ClientTelemetry{baseline, tv})
+	if got := c.Devices.Notices(); len(got) != 1 || got[0].MAC != tv.MAC {
+		t.Fatalf("notice not recorded: %+v", got)
+	}
+	if err := c.Devices.Trust(tv.MAC, "media"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Offline for less than 90 days: the trusted device stays.
+	c.Devices.mu.Lock()
+	c.Devices.Seen[tv.MAC] = time.Now().Add(-(KnownOfflineTTL - 24*time.Hour)).Unix()
+	c.Devices.mu.Unlock()
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	if book := NewDeviceBookAt(c.Devices.Path()); book.Known[tv.MAC] == 0 || book.Roles[tv.MAC] != "media" {
+		t.Fatalf("trusted device forgotten before 90d offline: %+v", book)
+	}
+
+	// Offline beyond 90 days: known, role and last-seen records are all deleted.
+	c.Devices.mu.Lock()
+	c.Devices.Seen[tv.MAC] = time.Now().Add(-KnownOfflineTTL - time.Minute).Unix()
+	c.Devices.mu.Unlock()
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	book := NewDeviceBookAt(c.Devices.Path())
+	if book.Known[tv.MAC] != 0 || book.Roles[tv.MAC] != "" || book.Seen[tv.MAC] != 0 {
+		t.Fatalf("trusted device records kept after 90d offline: %+v", book)
+	}
+	if c.Devices.announced[tv.MAC] {
+		t.Fatal("forgotten trusted device must be announced again if it returns")
+	}
+
+	// If it returns later it is discovered as a new device again.
+	c.ObserveDevices([]model.ClientTelemetry{baseline, tv})
+	got := c.Devices.Notices()
+	if len(got) != 1 || got[0].MAC != tv.MAC || got[0].LastSeen == 0 {
+		t.Fatalf("returning trusted device was not discovered again: %+v", got)
+	}
+	if n := strings.Count(aud.text(), "发现陌生设备"); n != 2 {
+		t.Fatalf("returning device announced %d times, want 2", n)
+	}
+}
+
+func TestTrustedDeviceOnlineRefreshesSeen(t *testing.T) {
+	c, _, _, _ := testControl(t, true)
+	baseline := model.ClientTelemetry{MAC: tKid, IP: "192.0.2.77", Online: true, Hostname: "kid"}
+	tv := model.ClientTelemetry{MAC: "02:00:00:00:03:10", IP: "192.0.2.91", Online: true, Hostname: "TV"}
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	c.ObserveDevices([]model.ClientTelemetry{baseline, tv})
+	if err := c.Devices.Trust(tv.MAC, ""); err != nil {
+		t.Fatal(err)
+	}
+	c.Devices.mu.Lock()
+	c.Devices.Seen[tv.MAC] = time.Now().Add(-(KnownOfflineTTL - 24*time.Hour)).Unix()
+	c.Devices.mu.Unlock()
+	c.ObserveDevices([]model.ClientTelemetry{baseline, tv})
+	book := NewDeviceBookAt(c.Devices.Path())
+	if last := book.Seen[tv.MAC]; last < time.Now().Unix()-60 {
+		t.Fatalf("online trusted device last seen was not refreshed: %d", last)
+	}
+	if len(book.Notices()) != 0 {
+		t.Fatalf("trusted device is still pending: %+v", book.Notices())
+	}
+}
+
 func TestPendingNoticeOnlineRefreshesLastSeen(t *testing.T) {
 	c, _, _, _ := testControl(t, true)
 	baseline := model.ClientTelemetry{MAC: tKid, IP: "192.0.2.77", Online: true, Hostname: "kid"}

@@ -13,6 +13,8 @@ import {
 } from "../../components/v5/KubaiIcons";
 import type { NetworkSnapshot, SnapshotFreshness } from "../../types/network";
 import type { PingProbeItem } from "../../engine/policy6Api";
+import { fetchLiveTrafficAnalytics, type LiveAppCategorySummary } from "../../engine/api/telemetryApi";
+import { fmtBytes } from "../../engine/regionTraffic";
 import { IspCarrierLogo } from "../../components/IspCarrierLogo";
 import { OfflineTag } from "../../components/v5/OfflineTag";
 import { N150Chassis } from "../../components/N150Chassis";
@@ -285,6 +287,25 @@ export function OverviewWanSection({
   onOpenEvents,
 }: OverviewWanSidebarProps) {
   const [recentEvents, setRecentEvents] = useState<TopologyEvent[]>([]);
+  // Inline detail for a tapped routing category. Null = collapsed.
+  const [openApp, setOpenApp] = useState<string | null>(null);
+  const [appDetail, setAppDetail] = useState<LiveAppCategorySummary | null>(null);
+  const [appDetailLoading, setAppDetailLoading] = useState(false);
+  useEffect(() => {
+    if (!openApp) {
+      setAppDetail(null);
+      return;
+    }
+    const ctl = new AbortController();
+    setAppDetailLoading(true);
+    void fetchLiveTrafficAnalytics("24h", "", "", ctl.signal).then((res) => {
+      if (ctl.signal.aborted) return;
+      const hit = res?.appInsights?.categories?.find((c) => c.id === openApp) ?? null;
+      setAppDetail(hit);
+      setAppDetailLoading(false);
+    });
+    return () => ctl.abort();
+  }, [openApp]);
   useEffect(() => {
     let stopped = false;
     let timer: number | undefined;
@@ -511,14 +532,80 @@ export function OverviewWanSection({
             <button
               key={app.id}
               type="button"
-              onClick={onOpenProxy}
-              className="-mx-1.5 flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--u5-r-xs)] px-1.5 text-left text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink)] transition hover:bg-[var(--u5-hover)]"
+              onClick={() => setOpenApp((cur) => (cur === app.id ? null : app.id))}
+              aria-pressed={openApp === app.id}
+              className={`-mx-1.5 flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--u5-r-xs)] px-1.5 text-left text-[length:var(--u5-fs-sm)] font-medium transition ${
+                openApp === app.id
+                  ? "bg-[var(--u5-hover)] text-[var(--u5-blue)]"
+                  : "text-[var(--u5-ink)] hover:bg-[var(--u5-hover)]"
+              }`}
             >
               <SmartCategoryIcon id={app.id} label={app.label} />
               <span className="truncate">{app.label}</span>
             </button>
           ))}
         </div>
+        {openApp !== null && (
+          <div className="flex flex-col gap-1 rounded-[var(--u5-r-sm)] border border-[var(--u5-hairline)] px-2.5 py-2">
+            {appDetailLoading ? (
+              <span className="py-1 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("正在加载…")}</span>
+            ) : !appDetail ? (
+              <span className="py-1 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("24 小时内暂无该分类流量")}</span>
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-[length:var(--u5-fs-xs)] font-semibold text-[var(--u5-ink)]">
+                    {tr("24 小时流量明细")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOpenApp(null)}
+                    className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)] hover:text-[var(--u5-ink)]"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="flex items-center justify-between text-[length:var(--u5-fs-xs)]">
+                  <span className="text-[var(--u5-ink-2)]">{tr("总流量")}</span>
+                  <span className="u5-mono font-medium text-[var(--u5-ink)]">
+                    {fmtBytes(appDetail.total)}
+                    {appDetail.conns > 0 ? ` · ${tr("{0} 连接", String(appDetail.conns))}` : ""}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[length:var(--u5-fs-xs)]">
+                  <span className="text-[var(--u5-ink-2)]">{tr("代理 / 直连")}</span>
+                  <span className="u5-mono font-medium text-[var(--u5-ink)]">
+                    {appDetail.total > 0
+                      ? tr("{0} / {1}", fmtBytes(appDetail.proxyBytes), fmtBytes(appDetail.directBytes))
+                      : "—"}
+                  </span>
+                </div>
+                {(appDetail.topDomains?.length ?? 0) > 0 && (
+                  <div className="flex flex-col gap-0.5 pt-0.5">
+                    <span className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">{tr("Top 域名")}</span>
+                    {appDetail.topDomains.slice(0, 5).map((row) => (
+                      <div key={row.key} className="flex items-center justify-between gap-2 text-[length:var(--u5-fs-xs)]">
+                        <span className="u5-mono truncate text-[var(--u5-ink)]">{row.label || row.key}</span>
+                        <span className="u5-mono shrink-0 text-[var(--u5-ink-2)]">{fmtBytes(row.total)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {(appDetail.topClients?.length ?? 0) > 0 && (
+                  <div className="flex flex-col gap-0.5 pt-0.5">
+                    <span className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">{tr("Top 设备")}</span>
+                    {appDetail.topClients.slice(0, 5).map((row) => (
+                      <div key={row.key} className="flex items-center justify-between gap-2 text-[length:var(--u5-fs-xs)]">
+                        <span className="truncate text-[var(--u5-ink)]">{row.label || row.key}</span>
+                        <span className="u5-mono shrink-0 text-[var(--u5-ink-2)]">{fmtBytes(row.total)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="flex flex-col gap-1.5 border-t border-[var(--u5-hairline)] pt-3.5">

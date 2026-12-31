@@ -2,9 +2,11 @@ package policy
 
 import (
 	"homelab-agent/internal/config"
+	"homelab-agent/internal/model"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -72,5 +74,72 @@ func TestTopologyProtectsConfiguredRescuePort(t *testing.T) {
 	top := DefaultTopology(func() *config.SiteConfig { return &config.SiteConfig{RescuePort: 5443} })
 	if !slices.Contains(top.MgmtPorts, 5443) {
 		t.Fatalf("management ports %v do not include the rescue port", top.MgmtPorts)
+	}
+}
+
+func TestPendingNoticeExpiresAfter48hOffline(t *testing.T) {
+	c, _, _, aud := testControl(t, true)
+	baseline := model.ClientTelemetry{MAC: tKid, IP: "192.0.2.77", Online: true, Hostname: "kid"}
+	newbie := model.ClientTelemetry{MAC: "02:00:00:00:03:09", IP: "192.0.2.90", Online: true, Hostname: "iPhone"}
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	c.ObserveDevices([]model.ClientTelemetry{baseline, newbie})
+	got := c.Devices.Notices()
+	if len(got) != 1 || got[0].MAC != newbie.MAC || got[0].LastSeen == 0 {
+		t.Fatalf("notice not recorded with last seen: %+v", got)
+	}
+
+	// Offline for less than 48 hours: the notice stays.
+	c.Devices.mu.Lock()
+	c.Devices.Pending[0].LastSeen = time.Now().Add(-(NoticeOfflineTTL - time.Minute)).Unix()
+	c.Devices.mu.Unlock()
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	if got := c.Devices.Notices(); len(got) != 1 {
+		t.Fatalf("notice expired before 48h offline: %+v", got)
+	}
+
+	// Offline beyond 48 hours: pending, known and role records are all deleted.
+	c.Devices.mu.Lock()
+	c.Devices.Roles[newbie.MAC] = "iot"
+	c.Devices.Known[newbie.MAC] = 1
+	c.Devices.Pending[0].LastSeen = time.Now().Add(-NoticeOfflineTTL - time.Minute).Unix()
+	c.Devices.mu.Unlock()
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	if got := c.Devices.Notices(); len(got) != 0 {
+		t.Fatalf("notice survived 48h offline: %+v", got)
+	}
+	book := NewDeviceBookAt(c.Devices.Path())
+	if len(book.Pending) != 0 || book.Known[newbie.MAC] != 0 || book.Roles[newbie.MAC] != "" {
+		t.Fatalf("expired device records were kept: %+v", book)
+	}
+	if c.Devices.announced[newbie.MAC] {
+		t.Fatal("expired device must be announced again if it returns")
+	}
+
+	// If the device returns later it is discovered from scratch.
+	c.ObserveDevices([]model.ClientTelemetry{baseline, newbie})
+	if got := c.Devices.Notices(); len(got) != 1 || got[0].MAC != newbie.MAC || got[0].LastSeen == 0 {
+		t.Fatalf("returning device was not discovered again: %+v", got)
+	}
+	if n := strings.Count(aud.text(), "发现陌生设备"); n != 2 {
+		t.Fatalf("returning device announced %d times, want 2", n)
+	}
+}
+
+func TestPendingNoticeOnlineRefreshesLastSeen(t *testing.T) {
+	c, _, _, _ := testControl(t, true)
+	baseline := model.ClientTelemetry{MAC: tKid, IP: "192.0.2.77", Online: true, Hostname: "kid"}
+	newbie := model.ClientTelemetry{MAC: "02:00:00:00:03:09", IP: "192.0.2.90", Online: true, Hostname: "iPhone"}
+	c.ObserveDevices([]model.ClientTelemetry{baseline})
+	c.ObserveDevices([]model.ClientTelemetry{baseline, newbie})
+	c.Devices.mu.Lock()
+	c.Devices.Pending[0].LastSeen = time.Now().Add(-NoticeOfflineTTL - time.Hour).Unix()
+	c.Devices.mu.Unlock()
+	c.ObserveDevices([]model.ClientTelemetry{baseline, newbie})
+	got := c.Devices.Notices()
+	if len(got) != 1 || got[0].LastSeen < time.Now().Unix()-60 {
+		t.Fatalf("online device was not refreshed: %+v", got)
+	}
+	if book := NewDeviceBookAt(c.Devices.Path()); len(book.Notices()) != 1 || book.Notices()[0].LastSeen < time.Now().Unix()-60 {
+		t.Fatalf("refreshed last seen was not persisted: %+v", book.Notices())
 	}
 }

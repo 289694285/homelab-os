@@ -23,6 +23,12 @@ const (
 	MaxKnownDevices = 4096
 	MaxNotices      = 24
 	DevicesMaxSize  = 1 << 20
+	// NoticeOfflineTTL forgets a pending new-device notice after the device has
+	// been offline for this long, deleting every record kept for it.
+	NoticeOfflineTTL = 48 * time.Hour
+	// noticeSeenPersistInterval limits how often last-seen is written to disk
+	// while a pending device stays online.
+	noticeSeenPersistInterval = 5 * time.Minute
 )
 
 // BackupCorruptFile renames a corrupt file aside with an optional label and cause.
@@ -48,6 +54,7 @@ type Notice struct {
 	SSID      string `json:"ssid,omitempty"`
 	RandomMAC bool   `json:"randomMac"`
 	FirstSeen int64  `json:"firstSeen,omitempty"`
+	LastSeen  int64  `json:"lastSeen,omitempty"`
 }
 
 // DeviceBook holds role labels, acknowledged devices, and unknown devices still
@@ -184,6 +191,15 @@ func (b *DeviceBook) pendingLocked(mac string) int {
 	return -1
 }
 
+// forgetLocked deletes every record kept for a device: role, known entry,
+// pending notice (removed by the caller) and the in-memory announcement flag,
+// so a device that returns later is discovered from scratch.
+func (b *DeviceBook) forgetLocked(mac string) {
+	delete(b.Roles, mac)
+	delete(b.Known, mac)
+	delete(b.announced, mac)
+}
+
 func (b *DeviceBook) knowLocked(mac string) {
 	if i := b.pendingLocked(mac); i >= 0 {
 		b.Pending = append(b.Pending[:i], b.Pending[i+1:]...)
@@ -306,7 +322,54 @@ func (c *ControlPlane) ObserveDevices(clients []model.ClientTelemetry) {
 		b.mu.Unlock()
 		return
 	}
-	if now := time.Now(); b.unsaved && !now.Before(b.retryAt) {
+	now := time.Now()
+	if b.unsaved && !now.Before(b.retryAt) {
+		b.saveObservedLocked(now)
+	}
+	// Refresh last-seen for pending devices that are online, and forget those
+	// that have been offline longer than NoticeOfflineTTL: the notice stops
+	// showing and all records of the device are deleted.
+	online := make(map[string]bool, len(clients))
+	for _, cl := range clients {
+		if cl.Online {
+			if mac := UpperMAC(cl.MAC); mac != "" {
+				online[mac] = true
+			}
+		}
+	}
+	nowUnix := now.Unix()
+	ttlSec := int64(NoticeOfflineTTL / time.Second)
+	persistSec := int64(noticeSeenPersistInterval / time.Second)
+	bookDirty := false
+	kept := b.Pending[:0]
+	for _, n := range b.Pending {
+		if online[n.MAC] {
+			if n.LastSeen == 0 || nowUnix-n.LastSeen >= persistSec {
+				bookDirty = true
+			}
+			n.LastSeen = nowUnix
+			kept = append(kept, n)
+			continue
+		}
+		last := n.LastSeen
+		if last == 0 {
+			last = n.FirstSeen
+		}
+		if last == 0 {
+			last = nowUnix
+		}
+		if nowUnix-last > ttlSec {
+			b.forgetLocked(n.MAC)
+			bookDirty = true
+			continue
+		}
+		if n.LastSeen == 0 {
+			n.LastSeen = last
+		}
+		kept = append(kept, n)
+	}
+	b.Pending = kept
+	if bookDirty {
 		b.saveObservedLocked(now)
 	}
 	// The usual sample has nothing new and ends here.
@@ -346,7 +409,7 @@ func (c *ControlPlane) ObserveDevices(clients []model.ClientTelemetry) {
 			dirty = true
 			continue
 		}
-		n := Notice{MAC: mac, IP: cl.IP, Name: clientDisplayName(cl), SSID: cl.SSID, RandomMAC: IsRandomMAC(mac)}
+		n := Notice{MAC: mac, IP: cl.IP, Name: clientDisplayName(cl), SSID: cl.SSID, RandomMAC: IsRandomMAC(mac), LastSeen: time.Now().Unix()}
 		if b.announced == nil {
 			b.announced = map[string]bool{}
 		}

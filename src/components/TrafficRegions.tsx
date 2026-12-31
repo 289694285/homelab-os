@@ -12,9 +12,9 @@ import { fmtBytes, fmtCount, routeCount, trafficByRegion } from "../engine/regio
 import type { LiveTrafficAnalyticsResponse } from "../engine/liveAdapter";
 
 type Region = ReturnType<typeof trafficByRegion>["rows"][number];
-// Fixed display point for this installation, derived from HA at whole-degree
-// precision. Neither the address nor precise coordinates enter the bundle.
-const home = [406, 150];
+// Fixed display point for this installation. Sits on the domestic (CN) region
+// dot so the gateway marker reads as "home" next to the biggest direct cluster.
+const home = [368, 143];
 const MAP_WIDTH = 1000;
 const MAP_HEIGHT = 402;
 const MAP_RATIO = MAP_WIDTH / MAP_HEIGHT;
@@ -26,9 +26,22 @@ const BaseMap = memo(function BaseMap() {
   return <path d={land} fill="var(--u5-hairline)" stroke="var(--u5-surface)" strokeWidth="1" />;
 });
 
+function RegionDot({row, x, y}: {row: Region; x: number; y: number}) {
+  return (
+    <g>
+      <title>{tr("{0} / 直连 {1} / 代理 {2}", row.label, fmtBytes(row.direct), fmtBytes(row.proxy))}</title>
+      <circle cx={x} cy={y} r="6" stroke="var(--u5-surface)" strokeWidth="2.5"
+        fill={row.direct >= row.proxy ? colors.direct : colors.proxy} />
+    </g>
+  );
+}
+
 function RouteBundle({row, peak}: {row: Region; peak: number}) {
   const [x,y] = world[row.code], [hx,hy] = home;
-  const dx = x - hx, dy = y - hy, dist = Math.max(1, Math.hypot(dx,dy));
+  const dx = x - hx, dy = y - hy, spread = Math.hypot(dx,dy);
+  // Regions sitting on the home marker (e.g. the domestic dot) have no route to draw.
+  if (spread < 2) return <RegionDot row={row} x={x} y={y} />;
+  const dist = Math.max(1, spread);
   const lift = Math.min(175, 36 + dist * .27);
   const both = row.direct > 0 && row.proxy > 0;
   return (

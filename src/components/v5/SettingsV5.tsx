@@ -1,4 +1,4 @@
-import { PRODUCT } from "../../lib/version";
+import { formatFirmwareVersion, useProduct } from "../../lib/version";
 import { tr } from "../../i18n/index.ts";
 import { useDeferPageUpdate } from "../../engine/pageUpdate.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +47,7 @@ interface SettingsV5Props {
 }
 
 export function SettingsV5({ section, onSelectSection, onCloseSection, snap: snapProp, live, themePref, onChangeThemePref }: SettingsV5Props) {
+  const product = useProduct();
   const storeSlice = useTelemetrySlice(selectSettingsSlice, shallowEqual);
   const snap = useMemo<NetworkSnapshot>(
     () =>
@@ -74,7 +75,14 @@ export function SettingsV5({ section, onSelectSection, onCloseSection, snap: sna
 
   useEffect(() => {
     setArmedKey(null);
+    setSysMsg(null);
   }, [section]);
+
+  useEffect(() => {
+    if (!sysMsg) return;
+    const t = window.setTimeout(() => setSysMsg(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [sysMsg]);
 
   const filteredNav = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -210,9 +218,9 @@ export function SettingsV5({ section, onSelectSection, onCloseSection, snap: sna
         </nav>
 
         <div className="mt-auto border-t border-[var(--u5-border)] px-2 pt-3 pb-3 text-[length:var(--u5-fs-xs)] leading-relaxed text-[var(--u5-ink-3)]">
-          <div className="font-medium text-[var(--u5-ink-2)]">{PRODUCT}</div>
+          <div className="font-medium text-[var(--u5-ink-2)]">{product}</div>
           <div className="u5-mono">
-            {snap.router.osVersion} {fmtKernel(snap.router.kernelVersion)}
+            {formatFirmwareVersion(snap.router.osVersion)} {fmtKernel(snap.router.kernelVersion)}
           </div>
         </div>
       </aside>

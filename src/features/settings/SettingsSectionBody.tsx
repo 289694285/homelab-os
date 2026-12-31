@@ -26,7 +26,7 @@ import { WanAddrToggle, maskWanAddr } from "../overview/OverviewWanSection";
 import { DnsObservePanel } from "../../components/observe/DnsObservePanel";
 import { errorText, getJSON, postJSON } from "../../components/tools/toolsApi";
 import { CapsuleSeg, OutlineSeg } from "../../components/v5/UniFiPrimitives";
-import { PRODUCT } from "../../lib/version";
+import { formatFirmwareVersion, useProduct } from "../../lib/version";
 import { LanguageSetting } from "./LanguageSetting";
 import { AiAccessPanel } from "../../components/settings/AiAccessPanel";
 import { PasswordPanel } from "../../components/settings/PasswordPanel";
@@ -245,7 +245,9 @@ export function SettingsSectionBody({
   systemBackupSlot,
   systemMaintenanceSlot,
 }: SettingsSectionBodyProps) {
+  const product = useProduct();
   const [ota, setOta] = useState<OtaStatus | null>(null);
+  const [otaError, setOtaError] = useState<string | null>(null);
   const [checkingOta, setCheckingOta] = useState(false);
   useDeferPageUpdate(checkingOta);
 
@@ -269,13 +271,14 @@ export function SettingsSectionBody({
   const checkOta = async () => {
     if (checkingOta) return;
     setCheckingOta(true);
+    setOtaError(null);
     onSysMsg(null);
     try {
       const res = await postJSON<OtaStatus>("/api/v1/system/ota", {});
       setOta(res);
-      if (res.status === "error" && res.error) onSysMsg({ tone: "err", text: trServer(res.error) });
+      if (res.status === "error" && res.error) setOtaError(trServer(res.error));
     } catch (e) {
-      onSysMsg({ tone: "err", text: errorText(e) });
+      setOtaError(errorText(e));
     } finally {
       setCheckingOta(false);
     }
@@ -465,18 +468,33 @@ export function SettingsSectionBody({
         <div className="flex flex-wrap items-center justify-between gap-3 py-1 text-[length:var(--u5-fs-sm)]">
           <div>
             <div className="font-medium text-[var(--u5-ink)]">
-              {PRODUCT}
+              {product}
               <span className="block [overflow-wrap:anywhere] sm:inline">
                 <span className="hidden sm:inline"> / </span>
-                {snap.router.osVersion}
+                {formatFirmwareVersion(snap.router.osVersion)}
               </span>
             </div>
             <div className="u5-mono mt-0.5 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
               {fmtKernel(snap.router.kernelVersion)}
               {ota?.status === "up_to_date" && tr("  已是最新固件")}
               {ota?.status === "update_available" && ota.latestVersion && (
-                <span className="block [overflow-wrap:anywhere]">{tr("发现新版本 {0}", ota.latestVersion)}</span>
+                <span className="block [overflow-wrap:anywhere]">
+                  {(() => {
+                    const full = tr("发现新版本 {0}", ota.latestVersion);
+                    const idx = full.lastIndexOf(ota.latestVersion);
+                    return idx < 0 ? (
+                      <span className="font-medium text-[var(--u5-bad)]">{full}</span>
+                    ) : (
+                      <>
+                        {full.slice(0, idx)}
+                        <span className="font-medium text-[var(--u5-bad)]">{ota.latestVersion}</span>
+                        {full.slice(idx + ota.latestVersion.length)}
+                      </>
+                    );
+                  })()}
+                </span>
               )}
+              {otaError && <span className="block [overflow-wrap:anywhere]">{otaError}</span>}
             </div>
           </div>
           <button

@@ -146,6 +146,9 @@ export function classifyDeviceCategory(c: Pick<ClientDevice, "kind" | "alias" | 
   color: string;
   icon: "personal" | "media" | "iot";
 } {
+  if (c.kind === "wall-switch" || c.kind === "wireless-switch") {
+    return { key: "cat-iot", label: tr("智能家居 IoT"), color: "var(--u5-warn)", icon: "iot" };
+  }
   if (PERSONAL_KINDS.has(c.kind)) {
     return { key: "cat-personal", label: tr("个人终端"), color: "var(--u5-blue)", icon: "personal" };
   }

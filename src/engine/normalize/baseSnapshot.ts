@@ -513,7 +513,7 @@ export function createLiveBaseSnapshot(): NetworkSnapshot {
     dns: {
       mode: "Fake-IP (198.18.0.1/16) + DoH/DoT",
       upstreamCn: "—",
-      upstreamGlobal: "—",
+      upstreamGlobal: tr("随 Nikki/OpenClash/OpenBox 代理分流"),
       cacheHitPct: 0,
       avgResolveMs: 0,
       localRecordCount: 4,

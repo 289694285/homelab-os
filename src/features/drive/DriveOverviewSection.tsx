@@ -291,6 +291,7 @@ export function MobileDriveSelector({
         const rootKey = getDriveRootKey(d);
         const isSelected = activeRoot === rootKey;
         const isNvme = d.interface.toLowerCase().includes("nvme");
+        const isSsd = /ssd|solid state|flash|emmc/i.test(`${d.model || ""} ${d.name || ""} ${d.interface || ""}`);
         const shortUsed = fmtGb(d.usedGb);
         const shortTotal = fmtGb(d.totalGb);
         const shortModel = shortenDriveModel(d.model) || d.mountPoint || d.interface;
@@ -311,6 +312,10 @@ export function MobileDriveSelector({
               {isNvme ? (
                 <div className="h-[16px] w-[58px] shrink-0">
                   <NvmeM2CadWireframe />
+                </div>
+              ) : isSsd ? (
+                <div className="h-[20px] w-[34px] shrink-0">
+                  <MsataSsdCadWireframe />
                 </div>
               ) : (
                 <div className="h-[22px] w-[31px] shrink-0">
@@ -400,6 +405,7 @@ export function DesktopDriveBayGrid({
         const rootKey = getDriveRootKey(d);
         const isActiveUsage = usageRoot === rootKey;
         const isNvme = d.interface.toLowerCase().includes("nvme");
+        const isSsd = /ssd|solid state|flash|emmc/i.test(`${d.model || ""} ${d.name || ""} ${d.interface || ""}`);
         const slotLabel = isNvme ? tr("NVMe M.2") : tr("mSATA");
         return (
           <div
@@ -450,6 +456,10 @@ export function DesktopDriveBayGrid({
                 {isNvme ? (
                   <div className="h-[28px] w-[102px]">
                     <NvmeM2CadWireframe />
+                  </div>
+                ) : isSsd ? (
+                  <div className="h-[38px] w-[65px]">
+                    <MsataSsdCadWireframe />
                   </div>
                 ) : (
                   <div className="h-[44px] w-[63px]">
@@ -527,6 +537,7 @@ export function DesktopDriveSlimSwitcher({
         const rootKey = getDriveRootKey(d);
         const isSelected = fileRoot === rootKey;
         const isNvme = d.interface.toLowerCase().includes("nvme");
+        const isSsd = /ssd|solid state|flash|emmc/i.test(`${d.model || ""} ${d.name || ""} ${d.interface || ""}`);
         return (
           <button
             key={d.id}
@@ -544,6 +555,10 @@ export function DesktopDriveSlimSwitcher({
                 {isNvme ? (
                   <div className="h-[18px] w-[66px]">
                     <NvmeM2CadWireframe />
+                  </div>
+                ) : isSsd ? (
+                  <div className="h-[22px] w-[38px]">
+                    <MsataSsdCadWireframe />
                   </div>
                 ) : (
                   <div className="h-[26px] w-[37px]">

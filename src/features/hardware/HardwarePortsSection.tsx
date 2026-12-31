@@ -1,4 +1,5 @@
 import { tr } from "../../i18n/index.ts";
+import { formatFirmwareVersion } from "../../lib/version";
 import { useState } from "react";
 import type { EthernetPort, FanTelemetry, NetworkSnapshot } from "../../types/network";
 import { DeviceIcon } from "../../components/DeviceIcon";
@@ -76,7 +77,7 @@ export function HardwarePortsSection({
             {snap.router.model || tr("主路由网关")}
           </span>
           <div className="u5-mono truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-            {[snap.router.cpuModel, snap.router.osVersion].filter(Boolean).join(" / ") || "—"}
+            {[snap.router.cpuModel, formatFirmwareVersion(snap.router.osVersion)].filter(Boolean).join(" / ") || "—"}
           </div>
         </div>
       )}
@@ -262,7 +263,7 @@ export function PortLinkTableSection({
         <section className="u5-m-card divide-y divide-[var(--u5-hairline)]">
           <InsetKeyValueRow label={tr("网关 IP")} value={snap.router.gatewayIp || "—"} copyValue={snap.router.gatewayIp} />
           <InsetKeyValueRow label={tr("外网 IP")} value={snap.router.wanIp || "—"} copyValue={snap.router.wanIp || undefined} />
-          <InsetKeyValueRow label={tr("系统版本")} value={snap.router.osVersion || "—"} />
+          <InsetKeyValueRow label={tr("系统版本")} value={formatFirmwareVersion(snap.router.osVersion) || "—"} />
           <InsetKeyValueRow label={tr("运行时间")} value={fmtUptimeZh(snap.router.uptimeSec)} />
           <InsetKeyValueRow
             label={tr("内存占用")}

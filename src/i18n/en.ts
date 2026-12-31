@@ -1173,6 +1173,9 @@ export const EN: Record<string, string> = {
   "HTTPS 自动证书反代 (Cloudflare DNS-01)": "HTTPS reverse proxy with auto certificates (Cloudflare DNS-01)",
   "智能家居中枢 (米家 / HomeKit)": "Smart home hub (Mijia / HomeKit)",
   "网盘聚合与 WebDAV (Infuse)": "Cloud drive aggregator & WebDAV (Infuse)",
+  "WAN 未拨号": "WAN not connected",
+  "未启动 (Nikki 已停止)": "Not running (Nikki stopped)",
+  "随 Nikki/OpenClash/OpenBox 代理分流": "Follows Nikki / OpenClash / OpenBox proxy routing",
   // engine/normalize/clientsAndPorts.ts
   "智能灯带": "Smart LED strip",
   "无线开关": "Wireless switch",

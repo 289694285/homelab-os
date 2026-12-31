@@ -190,6 +190,42 @@ export function NvmeM2CadWireframe() {
   );
 }
 
+export function MsataSsdCadWireframe() {
+  const upperPins = Array.from({ length: 10 }, (_, i) => +(17 + i * 4.7).toFixed(1));
+  const lowerPins = Array.from({ length: 8 }, (_, i) => +(76 + i * 5.2).toFixed(1));
+  return (
+    <svg viewBox="0 0 202 136" className="h-full w-full text-[var(--u5-ink-2)]" fill="none" aria-hidden="true">
+      <g transform="translate(1,1)">
+        <path
+          d="M40 5 H186 Q196 5 196 15 V119 Q196 129 186 129 H40 Q28 129 28 119 V94 Q28 90 24 87 A6 6 0 0 1 24 74 Q28 71 28 67 V15 Q28 5 40 5 Z"
+          stroke="currentColor"
+          strokeOpacity={0.55}
+          strokeWidth={1.55}
+          fill="currentColor"
+          fillOpacity={0.035}
+        />
+        <rect x={35} y={12} width={153} height={110} rx={4.5} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.05} />
+        <path d="M6 8 V58 M6 74 V123" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.2} />
+        {upperPins.map((y) => (
+          <line key={`u-${y}`} x1={5.5} y1={y} x2={26.5} y2={y} stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.15} />
+        ))}
+        {lowerPins.map((y) => (
+          <line key={`l-${y}`} x1={5.5} y1={y} x2={26.5} y2={y} stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.15} />
+        ))}
+        <rect x={54} y={22} width={50} height={36} rx={2.5} stroke="currentColor" strokeOpacity={0.46} strokeWidth={1.25} />
+        <rect x={54} y={78} width={50} height={36} rx={2.5} stroke="currentColor" strokeOpacity={0.46} strokeWidth={1.25} />
+        <rect x={118} y={22} width={34} height={92} rx={2.5} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.2} />
+        <rect x={164} y={22} width={18} height={24} rx={1.8} stroke="currentColor" strokeOpacity={0.38} strokeWidth={1.1} />
+        <rect x={164} y={56} width={18} height={24} rx={1.8} stroke="currentColor" strokeOpacity={0.38} strokeWidth={1.1} />
+        <rect x={164} y={90} width={18} height={24} rx={1.8} stroke="currentColor" strokeOpacity={0.38} strokeWidth={1.1} />
+        <path d="M60 16 V20 M68 16 V20 M76 16 V20 M84 16 V20 M92 16 V20 M100 16 V20 M54 64 H104 M54 70 H104" stroke="currentColor" strokeOpacity={0.3} strokeWidth={1} />
+        <circle cx={41} cy={19} r={2.4} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.05} />
+        <circle cx={41} cy={115} r={2.4} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.05} />
+      </g>
+    </svg>
+  );
+}
+
 export function Sata25HddCadWireframe({ awake }: { awake: boolean }) {
   return (
     <svg viewBox="0 0 202 142" className="h-full w-full text-[var(--u5-ink-2)]" fill="none" aria-hidden="true">
@@ -278,7 +314,7 @@ export function MobileDriveSelector({
                 </div>
               ) : (
                 <div className="h-[22px] w-[31px] shrink-0">
-                  <Sata25HddCadWireframe awake={!isStandby} />
+                  <MsataSsdCadWireframe />
                 </div>
               )}
               <div className="flex items-center gap-1.5">
@@ -417,7 +453,7 @@ export function DesktopDriveBayGrid({
                   </div>
                 ) : (
                   <div className="h-[44px] w-[63px]">
-                    <Sata25HddCadWireframe awake={!isStandby} />
+                    <MsataSsdCadWireframe />
                   </div>
                 )}
               </div>
@@ -511,7 +547,7 @@ export function DesktopDriveSlimSwitcher({
                   </div>
                 ) : (
                   <div className="h-[26px] w-[37px]">
-                    <Sata25HddCadWireframe awake={!isStandby} />
+                    <MsataSsdCadWireframe />
                   </div>
                 )}
               </div>

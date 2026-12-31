@@ -132,3 +132,19 @@ func TestTrimPcapAndMihomoClient(t *testing.T) {
 		t.Fatal("WaitMihomoHealthyDetached returned false")
 	}
 }
+
+func TestFetchMihomoRuleProvidersAcceptsArrayShape(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/providers/rules" {
+			_, _ = w.Write([]byte(`{"providers":[{"name":"r1","behavior":"domain","ruleCount":42,"updatedAt":"2026-12-20T10:00:00Z"},{"name":"r2","behavior":"ipcidr","ruleCount":7,"updatedAt":"2026-12-21T11:30:00Z"}]}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	cfg := MihomoClientConfig{BaseURL: srv.URL, HTTPClient: srv.Client()}
+	provs, err := FetchMihomoRuleProviders(context.Background(), cfg)
+	if err != nil || len(provs) != 2 || provs[0].Name != "r1" || provs[0].RuleCount != 42 || provs[1].UpdatedAt != "2026-12-21 11:30" {
+		t.Fatalf("FetchMihomoRuleProviders(array): %v %+v", err, provs)
+	}
+}

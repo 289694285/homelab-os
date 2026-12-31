@@ -97,19 +97,50 @@ func FetchMihomoRuleProviders(ctx context.Context, cfg MihomoClientConfig) ([]mo
 	if resp.StatusCode >= 400 {
 		return nil, fmt.Errorf("mihomo /providers/rules HTTP %d", resp.StatusCode)
 	}
-	var p struct {
-		Providers map[string]struct {
-			Name      string `json:"name"`
-			Behavior  string `json:"behavior"`
-			RuleCount int    `json:"ruleCount"`
-			UpdatedAt string `json:"updatedAt"`
-		} `json:"providers"`
+	type providerInfo struct {
+		Name      string `json:"name"`
+		Behavior  string `json:"behavior"`
+		RuleCount int    `json:"ruleCount"`
+		UpdatedAt string `json:"updatedAt"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&p); err != nil {
+	// Mihomo (>= 1.19) returns providers as an array; older builds and some
+	// alternate cores return an object keyed by provider name. Accept both so
+	// the rule-set list and "更新规则" keep working across versions.
+	var payload struct {
+		Providers json.RawMessage `json:"providers"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		return nil, err
 	}
+	infos := map[string]providerInfo{}
+	raw := strings.TrimSpace(string(payload.Providers))
+	if raw != "" && raw != "null" {
+		if strings.HasPrefix(raw, "[") {
+			var arr []providerInfo
+			if err := json.Unmarshal([]byte(raw), &arr); err != nil {
+				return nil, err
+			}
+			for _, info := range arr {
+				if info.Name == "" {
+					continue
+				}
+				infos[info.Name] = info
+			}
+		} else {
+			var obj map[string]providerInfo
+			if err := json.Unmarshal([]byte(raw), &obj); err != nil {
+				return nil, err
+			}
+			for name, info := range obj {
+				if info.Name == "" {
+					info.Name = name
+				}
+				infos[name] = info
+			}
+		}
+	}
 	var list []model.MihomoRuleProvider
-	for name, info := range p.Providers {
+	for name, info := range infos {
 		updated := info.UpdatedAt
 		if len(updated) >= 16 {
 			updated = strings.Replace(updated[:16], "T", " ", 1)

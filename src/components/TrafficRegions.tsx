@@ -65,8 +65,9 @@ const clampView = (view: ViewBox): ViewBox => ({
 
 /** Zooms the current view around a map-space anchor, bounded by the auto-fit view. */
 function zoomView(cur: ViewBox, base: ViewBox, factor: number, anchorX: number, anchorY: number): ViewBox | null {
+  // Allow zooming out past the auto-fit crop all the way to the full world map.
   const minWidth = Math.max(100, base.w / MAX_ZOOM);
-  const w = clamp(cur.w / factor, minWidth, base.w);
+  const w = clamp(cur.w / factor, minWidth, MAP_WIDTH);
   if (Math.abs(w - cur.w) < 0.01) return null;
   const scale = w / cur.w;
   const h = w / MAP_RATIO;
@@ -262,7 +263,7 @@ export const TrafficRegions = memo(function TrafficRegions({
             <Plus size={14} />
           </button>
           <button type="button" aria-label={tr("缩小")} title={tr("缩小")}
-            disabled={manual === null || view.w >= fit.w - 0.5}
+            disabled={view.w >= MAP_WIDTH - 0.5}
             onClick={() => zoomAtCenter(1 / 1.5)}
             className="grid size-7 place-items-center border-t border-[var(--u5-border)] text-[var(--u5-ink-2)] hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)] disabled:opacity-35">
             <Minus size={14} />

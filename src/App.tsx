@@ -281,8 +281,9 @@ const ActiveModuleView = memo(function ActiveModuleView({
             if (result !== "failed") await telemetryStore.refreshNow(true);
           }}
           onUpdateRules={async () => {
-            const ok = await keepPageFor(updateLiveMihomoRules());
-            if (ok) await telemetryStore.refreshNow(true);
+            const result = await keepPageFor(updateLiveMihomoRules());
+            if (result.ok) await telemetryStore.refreshNow(true);
+            return result;
           }}
           onTerminateFlow={async (id) => {
             const ok = await keepPageFor(closeLiveMihomoConnection(id));

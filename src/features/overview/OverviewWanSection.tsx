@@ -7,9 +7,11 @@ import {
   IconGamepad as Gamepad2,
   IconGlobe as Globe,
   IconHome as Home,
+  IconLayers as Layers,
   IconMessages as MessagesSquare,
   IconPlay as Play,
   IconServer as Server,
+  IconZap as Zap,
 } from "../../components/v5/KubaiIcons";
 import type { NetworkSnapshot, SnapshotFreshness } from "../../types/network";
 import type { PingProbeItem } from "../../engine/policy6Api";
@@ -100,31 +102,33 @@ export function FreshnessBadge({ freshness }: { freshness: SnapshotFreshness }) 
   );
 }
 
-export function SmartCategoryIcon({ id, label }: { id: string; label: string }) {
+export function SmartCategoryIcon({ id, label, color }: { id: string; label: string; color?: string }) {
+  const cls = "shrink-0";
+  const style = color ? { color } : undefined;
   const hay = `${id} ${label}`.toLowerCase();
-  const cls = "shrink-0 text-[var(--u5-ink-2)]";
-  if (hay.includes("ai") || hay.includes("llm") || hay.includes("gpt") || hay.includes("claude")) {
-    return <MessagesSquare size={13} className={cls} />;
+  const kind =
+    id === "ai" || /ai|llm|gpt|claude|gemini/.test(hay) ? "ai"
+    : id === "social" || /社交|通讯|telegram|wechat|discord/.test(hay) ? "social"
+    : id === "apple" || /apple|icloud|苹果/.test(hay) ? "apple"
+    : id === "cloud" || /云|办公|cloud|microsoft/.test(hay) ? "cloud"
+    : id === "dev" || /开发|代码|github|dev/.test(hay) ? "dev"
+    : id === "smart" || /家居|iot|home|米家/.test(hay) ? "smart"
+    : id === "streaming" || /视频|流媒体|media|video|youtube|netflix/.test(hay) ? "streaming"
+    : id === "gaming" || /游戏|下载|game|steam/.test(hay) ? "gaming"
+    : id === "homelab" || /自建|内网|nas|server|lan/.test(hay) ? "homelab"
+    : "other";
+  switch (kind) {
+    case "ai": return <Zap size={13} className={cls} style={style} />;
+    case "social": return <MessagesSquare size={13} className={cls} style={style} />;
+    case "apple": return <Layers size={13} className={cls} style={style} />;
+    case "cloud": return <Cloud size={13} className={cls} style={style} />;
+    case "dev": return <Code2 size={13} className={cls} style={style} />;
+    case "smart": return <Home size={13} className={cls} style={style} />;
+    case "streaming": return <Play size={13} className={cls} style={style} />;
+    case "gaming": return <Gamepad2 size={13} className={cls} style={style} />;
+    case "homelab": return <Server size={13} className={cls} style={style} />;
+    default: return <Globe size={13} className={cls} style={style} />;
   }
-  if (hay.includes("云") || hay.includes("办公") || hay.includes("cloud") || hay.includes("apple") || hay.includes("microsoft")) {
-    return <Cloud size={13} className={cls} />;
-  }
-  if (hay.includes("家居") || hay.includes("iot") || hay.includes("home") || hay.includes("米家")) {
-    return <Home size={13} className={cls} />;
-  }
-  if (hay.includes("自建") || hay.includes("内网") || hay.includes("nas") || hay.includes("server") || hay.includes("lan")) {
-    return <Server size={13} className={cls} />;
-  }
-  if (hay.includes("视频") || hay.includes("流媒体") || hay.includes("media") || hay.includes("video") || hay.includes("youtube")) {
-    return <Play size={13} className={cls} />;
-  }
-  if (hay.includes("游戏") || hay.includes("game") || hay.includes("steam")) {
-    return <Gamepad2 size={13} className={cls} />;
-  }
-  if (hay.includes("开发") || hay.includes("代码") || hay.includes("github") || hay.includes("dev")) {
-    return <Code2 size={13} className={cls} />;
-  }
-  return <Globe size={13} className={cls} />;
 }
 
 export function IspHealthBar({
@@ -360,7 +364,7 @@ export function OverviewWanSection({
       : snap.appTraffic.slice(0, 6).map((a) => ({
           id: a.id,
           label: a.name,
-          color: "var(--u5-blue)",
+          color: "",
           conns: a.connections,
         }));
 
@@ -554,7 +558,7 @@ export function OverviewWanSection({
                   : "text-[var(--u5-ink)] hover:bg-[var(--u5-hover)]"
               }`}
             >
-              <SmartCategoryIcon id={app.id} label={app.label} />
+              <SmartCategoryIcon id={app.id} label={app.label} color={app.color} />
               <span className="truncate">{app.label}</span>
             </button>
           ))}

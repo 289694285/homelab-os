@@ -2180,6 +2180,7 @@ export const EN: Record<string, string> = {
   "DNS 上游": "DNS upstream",
   "运行模式": "Mode",
   "缓存命中率": "Cache hit rate",
+  "当前核心": "Active core",
   "国内上游 DNS": "Domestic upstream DNS",
   "境外加密上游": "Encrypted overseas upstream",
   "未指定": "Not set",

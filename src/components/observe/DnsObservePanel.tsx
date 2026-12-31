@@ -1,7 +1,7 @@
 import { tr } from "../../i18n/index.ts";
 import { DeviceIcon } from "../DeviceIcon";
 import { useDeferPageUpdate, keepPageFor } from "../../engine/pageUpdate.ts";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NetworkSnapshot } from "../../types/network";
 import { Button, SummaryStrip } from "../ui/Primitives";
 import { CapsuleSeg } from "../v5/UniFiPrimitives";
@@ -136,9 +136,10 @@ export function rewriteSyncState(view: DnsRewriteView) {
   };
 }
 
-function Rewrites({ live }: { live: boolean }) {
+function Rewrites({ live, coreKey, coreLabel }: { live: boolean; coreKey?: string; coreLabel?: string }) {
   const [revision, setRevision] = useState(0);
-  const { data: view, ref, loaded } = useObserved(fetchDnsRewrites, 0, live, String(revision));
+  useEffect(() => { setRevision((v) => v + 1); }, [coreKey]);
+  const { data: view, ref, loaded } = useObserved(fetchDnsRewrites, 0, live, `${revision}:${coreKey ?? ""}`);
   const [draft, setDraft] = useState<DnsRewrite>({ domain: "", a: "", aaaa: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -173,6 +174,7 @@ function Rewrites({ live }: { live: boolean }) {
       ) : (
         <>
           <div role="status" className="flex flex-wrap items-center gap-x-3 px-4 pt-3 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
+            {coreLabel && <span>{tr("当前核心")}：{coreLabel}</span>}
             {view.pending ? <span className="text-[var(--u5-warn)]">{tr("本地解析待恢复，当前显示上次确认的记录")}</span> : !view.writable && <span>{tr("只读")}</span>}
             {view.mihomoSynced !== undefined && (
               <span className={sync.label === tr("未同步") ? "text-[var(--u5-warn)]" : undefined}>{tr("Mihomo 配置{0}", sync.label)}</span>
@@ -216,7 +218,10 @@ function Rewrites({ live }: { live: boolean }) {
 }
 
 /** Mounted only while the DNS diagnostics drawer is open, so closing it stops both polling and capture. */
-export function DnsObservePanel({ snap, live, onStats }: { snap: NetworkSnapshot; live: boolean; onStats?: (s: DnsStatTotals | null) => void }) {
+export function DnsObservePanel({ snap, live, onStats, coreKey, coreLabel }: {
+  snap: NetworkSnapshot; live: boolean; onStats?: (s: DnsStatTotals | null) => void;
+  coreKey?: string; coreLabel?: string;
+}) {
   const [tab, setTab] = useState<"stream" | "rewrites">("stream");
   return (
     <section className="ui-panel overflow-hidden" aria-label={tr("DNS 查询与改写")}>
@@ -227,7 +232,7 @@ export function DnsObservePanel({ snap, live, onStats }: { snap: NetworkSnapshot
           { id: "rewrites", label: tr("改写") },
         ]} />
       </div>
-      {tab === "stream" ? <QueryStream snap={snap} live={live} onStats={onStats} /> : <Rewrites live={live} />}
+      {tab === "stream" ? <QueryStream snap={snap} live={live} onStats={onStats} /> : <Rewrites live={live} coreKey={coreKey} coreLabel={coreLabel} />}
     </section>
   );
 }

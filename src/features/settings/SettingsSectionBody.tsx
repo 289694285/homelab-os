@@ -24,6 +24,8 @@ import { DhcpLedgerPanel } from "../../components/gateway/DhcpLedgerPanel";
 import { WanEventsPanel } from "../../components/gateway/WanEventsPanel";
 import { WanAddrToggle, maskWanAddr } from "../overview/OverviewWanSection";
 import { DnsObservePanel, type DnsStatTotals } from "../../components/observe/DnsObservePanel";
+import { telemetryStore } from "../../store/telemetryStore";
+import { fetchProxyCore, sendProxyCore, type ProxyCorePayload } from "../../engine/api/proxyCoreApi.ts";
 import { errorText, getJSON, postJSON } from "../../components/tools/toolsApi";
 import { CapsuleSeg, OutlineSeg, UniFiSelect } from "../../components/v5/UniFiPrimitives";
 import { formatFirmwareVersion, useProduct } from "../../lib/version";
@@ -252,7 +254,16 @@ export function SettingsSectionBody({
   const [dnsStats, setDnsStats] = useState<DnsStatTotals | null>(null);
   const [dnsUpCn, setDnsUpCn] = useState(() => localStorage.getItem("hl-dns-up-cn") ?? "");
   const [dnsUpGlobal, setDnsUpGlobal] = useState(() => localStorage.getItem("hl-dns-up-global") ?? tr("随 Open-Box 代理分流"));
+  const [proxyInfo, setProxyInfo] = useState<ProxyCorePayload | null>(null);
   useDeferPageUpdate(checkingOta);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void fetchProxyCore(ctrl.signal).then((info) => {
+      if (!ctrl.signal.aborted) setProxyInfo(info);
+    });
+    return () => ctrl.abort();
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -351,10 +362,32 @@ export function SettingsSectionBody({
       { value: "180.76.76.76", label: "180.76.76.76（" + tr("百度公共 DNS") + "）" },
     ];
     const dnsGlobalOptions = [
-      { value: tr("随 Open-Box 代理分流"), label: tr("随 Open-Box 代理分流") },
-      { value: tr("随 OpenClash 代理分流"), label: tr("随 OpenClash 代理分流") },
+      { value: "openbox", label: "Open-Box" },
+      { value: "openclash", label: "OpenClash" },
       { value: "DoH/DoT", label: "DoH/DoT" },
     ];
+    const activeCore =
+      proxyInfo?.selection === "openclash" || proxyInfo?.active.core === "openclash"
+        ? "openclash"
+        : proxyInfo
+          ? "openbox"
+          : dnsUpGlobal === tr("随 OpenClash 代理分流")
+            ? "openclash"
+            : "openbox";
+    const selectedGlobal = dnsUpGlobal === "DoH/DoT" ? "DoH/DoT" : activeCore;
+    const onGlobalChange = async (value: string) => {
+      if (value === "DoH/DoT") {
+        setDnsUpGlobal(value);
+        localStorage.setItem("hl-dns-up-global", value);
+        return;
+      }
+      const updated = await sendProxyCore(value);
+      if (updated) setProxyInfo(updated);
+      const nextUp = value === "openclash" ? tr("随 OpenClash 代理分流") : tr("随 Open-Box 代理分流");
+      setDnsUpGlobal(nextUp);
+      localStorage.setItem("hl-dns-up-global", nextUp);
+      await telemetryStore.refreshNow(true);
+    };
     return (
       <div className="flex flex-col gap-6">
         <section className="u5-m-card flex flex-col gap-4 p-4 lg:!rounded-none lg:!border-0 lg:!bg-transparent lg:p-0 lg:!shadow-none">
@@ -384,22 +417,33 @@ export function SettingsSectionBody({
                   <button
                     key={opt.value}
                     type="button"
-                    aria-pressed={dnsUpGlobal === opt.value}
-                    onClick={() => { setDnsUpGlobal(opt.value); localStorage.setItem("hl-dns-up-global", opt.value); }}
+                    aria-pressed={selectedGlobal === opt.value}
+                    onClick={() => void onGlobalChange(opt.value)}
                     className={`rounded-[var(--u5-r-ctrl)] border px-2 py-0.5 text-[length:var(--u5-fs-xs)] font-medium transition ${
-                      dnsUpGlobal === opt.value
+                      selectedGlobal === opt.value
                         ? "border-[var(--u5-blue)]/60 bg-[var(--u5-selected)] text-[var(--u5-blue)]"
                         : "border-[var(--u5-border)] text-[var(--u5-ink-2)] hover:border-[var(--u5-blue)]/60 hover:text-[var(--u5-ink)]"
                     }`}
                   >
-                    {opt.label.replace("随 ", "").replace(" 代理分流", "")}
+                    {opt.label}
                   </button>
                 ))}
+                {proxyInfo && selectedGlobal !== "DoH/DoT" && (
+                  <div className="w-full text-right text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+                    {proxyInfo.active.label} · {proxyInfo.active.online ? (proxyInfo.active.version || tr("已连接")) : tr("未启动")}
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </section>
-        <DnsObservePanel snap={snap} live={live} onStats={setDnsStats} />
+        <DnsObservePanel
+          snap={snap}
+          live={live}
+          onStats={setDnsStats}
+          coreKey={activeCore}
+          coreLabel={proxyInfo ? `${proxyInfo.active.label} · ${proxyInfo.active.online ? (proxyInfo.active.version || tr("已连接")) : tr("未启动")}` : undefined}
+        />
       </div>
     );
   }

@@ -379,12 +379,23 @@ export function SettingsSectionBody({
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-[var(--u5-ink-3)]">{tr("境外加密上游")}</span>
-              <UniFiSelect
-                ariaLabel={tr("境外加密上游")}
-                value={dnsUpGlobal}
-                onChange={(v) => { setDnsUpGlobal(v); localStorage.setItem("hl-dns-up-global", v); }}
-                options={dnsGlobalOptions}
-              />
+              <div className="flex flex-wrap items-center justify-end gap-1">
+                {dnsGlobalOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={dnsUpGlobal === opt.value}
+                    onClick={() => { setDnsUpGlobal(opt.value); localStorage.setItem("hl-dns-up-global", opt.value); }}
+                    className={`rounded-[var(--u5-r-ctrl)] border px-2 py-0.5 text-[length:var(--u5-fs-xs)] font-medium transition ${
+                      dnsUpGlobal === opt.value
+                        ? "border-[var(--u5-blue)]/60 bg-[var(--u5-selected)] text-[var(--u5-blue)]"
+                        : "border-[var(--u5-border)] text-[var(--u5-ink-2)] hover:border-[var(--u5-blue)]/60 hover:text-[var(--u5-ink)]"
+                    }`}
+                  >
+                    {opt.label.replace("随 ", "").replace(" 代理分流", "")}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </section>

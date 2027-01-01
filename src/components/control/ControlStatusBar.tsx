@@ -52,6 +52,10 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
   const controlledDevices = status.devices.filter(
     d => !status.newDevices.some(n => sameMac(n.mac, d.mac))
   );
+  // Pausing a new device is confirmed in a modal dialog rather than the strip.
+  const pauseTarget = action.armed && action.armed.intent.action === "pause"
+    ? status.newDevices.find(n => sameMac(n.mac, action.armed!.intent.mac))
+    : undefined;
 
   const run = async (work: () => Promise<{ status: ControlStatus }>) => {
     action.setError(null);
@@ -130,7 +134,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
               </div>
             );
           })}
-          {action.armed && (
+          {action.armed && !pauseTarget && (
             <div className="control-confirm" role="group" aria-label={tr("确认操作")}>
               <span className="control-confirm-text">{action.armed.label}</span>
               <div className="control-actions">
@@ -139,6 +143,19 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
               </div>
             </div>
           )}
+        </div>
+      )}
+      {pauseTarget && action.armed && (
+        <div className="control-modal-backdrop" onClick={() => { if (!action.busy) action.cancel(); }}>
+          <div className="control-modal" role="dialog" aria-modal="true" aria-labelledby="control-pause-title"
+            onClick={e => e.stopPropagation()}>
+            <h2 id="control-pause-title">{tr("禁止 {0} 联网？", pauseTarget.name)}</h2>
+            <p>{tr("该设备将无法访问互联网，可随时点击「禁止联网」恢复")}</p>
+            <div className="control-modal-actions">
+              <Button variant="secondary" disabled={action.busy} onClick={action.cancel}>{tr("取消")}</Button>
+              <Button variant="primary" disabled={action.busy} onClick={() => void action.confirm()}>{tr("确认禁止")}</Button>
+            </div>
+          </div>
         </div>
       )}
     </section>

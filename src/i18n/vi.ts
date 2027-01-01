@@ -2565,4 +2565,7 @@ export const VI: Record<string, string> = {
   "删除设备": "Xóa thiết bị",
   "确认删除设备": "Xác nhận xóa thiết bị",
   "禁止联网": "Chặn internet",
+  "确认禁止": "Chặn",
+  "禁止 {0} 联网？": "Chặn internet cho {0}?",
+  "该设备将无法访问互联网，可随时点击「禁止联网」恢复": "Thiết bị này sẽ không truy cập được internet. Nhấn lại “Chặn internet” để khôi phục bất cứ lúc nào.",
 };

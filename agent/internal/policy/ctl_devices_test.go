@@ -81,6 +81,29 @@ func TestForgetRemovesEveryRecord(t *testing.T) {
 	}
 }
 
+func TestForgetRefusesOnlineDevice(t *testing.T) {
+	const mac = "02:00:00:00:00:32"
+	b := NewDeviceBookAt("")
+	b.Pending = []Notice{{MAC: mac}}
+	b.online = map[string]bool{mac: true}
+	if got := b.Notices(); len(got) != 1 || !got[0].Online {
+		t.Fatalf("notice should report online: %+v", got)
+	}
+	if err := b.Forget(mac); err != ErrDeviceOnline {
+		t.Fatalf("online forget = %v, want ErrDeviceOnline", err)
+	}
+	if len(b.Pending) != 1 {
+		t.Fatal("online forget removed the notice")
+	}
+	b.online = map[string]bool{}
+	if err := b.Forget(mac); err != nil {
+		t.Fatalf("offline forget: %v", err)
+	}
+	if len(b.Pending) != 0 {
+		t.Fatal("offline forget kept the notice")
+	}
+}
+
 func TestObservedDevicesRetrySave(t *testing.T) {
 	b, repair := brokenBook(t)
 	b.Known["02:00:00:00:00:22"] = 1

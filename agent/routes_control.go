@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"homelab-agent/internal/httpx"
+	"homelab-agent/internal/policy"
 	"io"
 	"log"
 	"net"
@@ -102,6 +103,8 @@ func writeControlDeviceBookErr(w http.ResponseWriter, opName string, err error) 
 		writeAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "无效参数")
 	case "标签数量已达上限":
 		writeAPIError(w, http.StatusBadRequest, httpx.CodeLimitReached, "标签数量已达上限")
+	case "设备在线，无法删除":
+		writeAPIError(w, http.StatusConflict, httpx.CodeConflict, "设备在线，无法删除")
 	default:
 		log.Printf("control: %s failed: %v", opName, err)
 		writeAPIError(w, http.StatusInternalServerError, httpx.CodeInternalError, "保存设备状态失败")
@@ -348,6 +351,12 @@ func (h controlRoutes) handleControlForget(w http.ResponseWriter, r *http.Reques
 	mac := upperMAC(q.MAC)
 	if mac == "" {
 		writeControlDeviceBookErr(w, "forget", errors.New("无效参数"))
+		return
+	}
+	// Deleting only applies to a device that is currently offline: an online
+	// device would be noticed again by the very next sample.
+	if ctl.devices.Online(mac) {
+		writeControlDeviceBookErr(w, "forget", policy.ErrDeviceOnline)
 		return
 	}
 	// Deleting a device also lifts any restriction on it, otherwise the row

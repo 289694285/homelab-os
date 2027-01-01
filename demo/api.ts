@@ -33,7 +33,7 @@ function controlStatus(): Record<string, unknown> {
       mac, name: byMac(mac)!.name, ip: byMac(mac)!.ip, mode: "pause", since: sec(p.since), ...(Number.isFinite(p.until) ? { remainingSec: sec(p.until - now) } : {}),
       ...((state.lifted.get(mac) ?? 0) > now ? { emergencySec: sec(state.lifted.get(mac)! - now) } : {}),
     })),
-    newDevices: state.trusted || !online(visitor, now) ? [] : [{ mac: visitor.mac, ip: visitor.ip, name: visitor.name, ssid: "HomeLab (5G)", randomMac: true, firstSeen: sec(now) - 120 }],
+    newDevices: state.trusted || !online(visitor, now) ? [] : [{ mac: visitor.mac, ip: visitor.ip, name: visitor.name, ssid: "HomeLab (5G)", randomMac: true, firstSeen: sec(now) - 120, online: true }],
   };
 }
 function pauseDevice({ body }: Call): unknown {

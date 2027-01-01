@@ -59,7 +59,12 @@ type Notice struct {
 	RandomMAC bool   `json:"randomMac"`
 	FirstSeen int64  `json:"firstSeen,omitempty"`
 	LastSeen  int64  `json:"lastSeen,omitempty"`
+	Online    bool   `json:"online,omitempty"`
 }
+
+// ErrDeviceOnline rejects deleting a device that is currently online: its
+// records would be recreated by the very next sample anyway.
+var ErrDeviceOnline = errors.New("设备在线，无法删除")
 
 // DeviceBook holds role labels, acknowledged devices, and unknown devices still
 // waiting for a decision. It is descriptive data and lives with aliases, not
@@ -74,6 +79,7 @@ type DeviceBook struct {
 	Seen      map[string]int64  `json:"seen,omitempty"`    // last online time of trusted devices
 	Pending   []Notice          `json:"pending,omitempty"` // at most MaxNotices
 	announced map[string]bool   // audited once per address
+	online    map[string]bool   // online set from the latest sample; never persisted
 	unsaved   bool              // observations not on disk yet
 	retryAt   time.Time
 }
@@ -258,6 +264,9 @@ func (b *DeviceBook) Forget(mac string) error {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.online[mac] {
+		return ErrDeviceOnline
+	}
 	return b.updateLocked(func() error {
 		if i := b.pendingLocked(mac); i >= 0 {
 			b.Pending = append(b.Pending[:i], b.Pending[i+1:]...)
@@ -265,6 +274,17 @@ func (b *DeviceBook) Forget(mac string) error {
 		b.forgetLocked(mac)
 		return nil
 	})
+}
+
+// Online reports whether the latest sample saw this device online.
+func (b *DeviceBook) Online(mac string) bool {
+	mac = UpperMAC(mac)
+	if mac == "" {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.online[mac]
 }
 
 const deviceSaveRetry = 30 * time.Second
@@ -297,7 +317,11 @@ func (b *DeviceBook) RoleMap() map[string]string {
 // Notices returns pending unknown device notices ordered newest first.
 func (b *DeviceBook) Notices() []Notice {
 	b.mu.Lock()
-	out := append([]Notice{}, b.Pending...)
+	out := make([]Notice, 0, len(b.Pending))
+	for _, n := range b.Pending {
+		n.Online = b.online[n.MAC]
+		out = append(out, n)
+	}
 	b.mu.Unlock()
 	sort.SliceStable(out, func(i, j int) bool { return out[i].FirstSeen > out[j].FirstSeen })
 	return out
@@ -326,6 +350,15 @@ func (c *ControlPlane) ObserveDevices(clients []model.ClientTelemetry) {
 	}
 	b := c.Devices
 	b.mu.Lock()
+	online := make(map[string]bool, len(clients))
+	for _, cl := range clients {
+		if cl.Online {
+			if mac := UpperMAC(cl.MAC); mac != "" {
+				online[mac] = true
+			}
+		}
+	}
+	b.online = online
 	if !b.Seeded {
 		// Wait for the first non-empty sample. An empty cold-start ARP/DHCP
 		// list must not freeze an empty baseline or the next round marks
@@ -360,14 +393,6 @@ func (c *ControlPlane) ObserveDevices(clients []model.ClientTelemetry) {
 	// Refresh last-seen for pending devices that are online, and forget those
 	// that have been offline longer than NoticeOfflineTTL: the notice stops
 	// showing and all records of the device are deleted.
-	online := make(map[string]bool, len(clients))
-	for _, cl := range clients {
-		if cl.Online {
-			if mac := UpperMAC(cl.MAC); mac != "" {
-				online[mac] = true
-			}
-		}
-	}
 	nowUnix := now.Unix()
 	ttlSec := int64(NoticeOfflineTTL / time.Second)
 	persistSec := int64(noticeSeenPersistInterval / time.Second)

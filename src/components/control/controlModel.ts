@@ -23,6 +23,7 @@ export interface NewDevice {
   ssid?: string;
   randomMac: boolean;
   firstSeen?: number;
+  online?: boolean;
 }
 export interface ControlStatus {
   available: boolean;

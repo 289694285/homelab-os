@@ -2564,4 +2564,5 @@ export const VI: Record<string, string> = {
   "设备在线，无法删除": "Thiết bị đang trực tuyến nên không thể xóa.",
   "删除设备": "Xóa thiết bị",
   "确认删除设备": "Xác nhận xóa thiết bị",
+  "禁止联网": "Chặn internet",
 };

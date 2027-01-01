@@ -44,7 +44,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
   };
 
   // Hide the "暂停上网 N" summary chip; paused new devices already show their
-  // own red "不能上网" toggle in the row below.
+  // own red "禁止联网" toggle in the row below.
   const chips = statusChips(status).filter(c => c.key !== "pause");
   if (!status || chips.length === 0) return null;
   // New-device rows already carry the pause/resume toggle; skip their duplicate
@@ -119,7 +119,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                       if (paused) void run(() => releaseDevice(d.mac));
                       else void action.request({ action: "pause", mac: d.mac, duration: "forever" }, tr("暂停 {0} 上网", d.name));
                     }}>
-                    {paused ? tr("不能上网") : tr("正常有网")}
+                    {paused ? tr("禁止联网") : tr("正常有网")}
                   </Button>
                   <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "danger"}
                     disabled={Boolean(d.online)} title={d.online ? tr("设备在线，无法删除") : undefined}

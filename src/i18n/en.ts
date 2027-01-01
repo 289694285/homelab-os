@@ -2673,4 +2673,5 @@ export const EN: Record<string, string> = {
   "设备在线，无法删除": "This device is online and cannot be deleted.",
   "删除设备": "Delete device",
   "确认删除设备": "Confirm delete device",
+  "禁止联网": "Block internet",
 };

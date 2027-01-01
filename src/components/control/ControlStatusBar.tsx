@@ -72,6 +72,21 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
       ? () => { if (!action.busy) action.cancel(); }
       : () => setRestoreTarget(null)
     : () => {};
+  // The dialog closes itself after a 10-second countdown shown on the
+  // cancel button, so an unanswered confirmation never lingers.
+  const [countdown, setCountdown] = useState(10);
+  const modalKey = modal ? modal.mode + "/" + modal.dev.mac : "";
+  useEffect(() => {
+    if (!modalKey) return;
+    setCountdown(10);
+    const t = setInterval(() => setCountdown(c => (c <= 1 ? 0 : c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [modalKey]);
+  useEffect(() => {
+    if (!modalKey || countdown > 0) return;
+    if (modal?.mode === "pause" && action.busy) { setCountdown(10); return; }
+    closeModal();
+  }, [modalKey, countdown]);
 
   const run = async (work: () => Promise<{ status: ControlStatus }>) => {
     action.setError(null);
@@ -195,7 +210,9 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
             </div>
             <div className="control-modal-divider" aria-hidden="true" />
             <div className="control-modal-actions">
-              <Button variant="secondary" disabled={modal.mode === "pause" && action.busy} onClick={closeModal}>{tr("取消")}</Button>
+              <Button variant="secondary" disabled={modal.mode === "pause" && action.busy} onClick={closeModal}>
+                {tr("取消")} ({countdown}s)
+              </Button>
               {modal.mode === "pause" ? (
                 <Button variant="danger-solid" disabled={action.busy} onClick={() => void action.confirm()}>{tr("确认禁止")}</Button>
               ) : (

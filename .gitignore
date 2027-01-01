@@ -30,3 +30,4 @@ floorplan-layout.json
 
 # Local promo material
 /marketing/
+release/.stage*

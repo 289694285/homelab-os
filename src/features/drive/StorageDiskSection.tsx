@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/index.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   IconRefresh as RotateCw,
 } from "../../components/v5/KubaiIcons";
@@ -12,6 +12,7 @@ import {
   fmtTime,
   getJSON,
   postJSON,
+  type SmartDeviceInfo,
   type SmartReport,
   type WakeReport,
 } from "../../components/tools/toolsApi";
@@ -184,14 +185,46 @@ export function WakeSection({ hdIdleEndpoint = "/api/v1/system/hd-idle" }: { hdI
   );
 }
 
+const SMART_KIND_LABEL: Record<string, string> = {
+  nvme: "NVMe",
+  ssd: tr("固态硬盘"),
+  hdd: tr("机械盘"),
+  usb: tr("USB 存储"),
+};
+
 export function SmartSection() {
-  const [disk, setDisk] = useState<DiskRoot>("nvme");
+  const [devices, setDevices] = useState<SmartDeviceInfo[] | null>(null);
+  const [disk, setDisk] = useState("");
   const [report, setReport] = useState<SmartReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    const ctrl = new AbortController();
+    getJSON<{ devices: SmartDeviceInfo[] }>("/api/v1/tools/storage/smart", ctrl.signal)
+      .then((d) => {
+        const list = (d.devices ?? []).filter((x) => x && x.id && x.device);
+        if (ctrl.signal.aborted) return;
+        setDevices(list);
+        setDisk((cur) => (cur && list.some((x) => x.id === cur) ? cur : list[0]?.id ?? ""));
+      })
+      .catch((e) => {
+        // Older agent without the device list: fall back to the legacy roots.
+        if (!ctrl.signal.aborted) {
+          setDevices([
+            { id: "nvme", device: "/dev/nvme0", kind: "nvme" },
+            { id: "sata", device: "/dev/sda", kind: "hdd" },
+          ]);
+          setDisk((cur) => cur || "nvme");
+          setError(errorText(e));
+        }
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!disk) return;
     const ctrl = new AbortController();
     setReport(null);
     setError("");
@@ -207,10 +240,27 @@ export function SmartSection() {
     return () => ctrl.abort();
   }, [disk, reload]);
 
+  const tabs = useMemo(() => {
+    const counts = new Map<string, number>();
+    return (devices ?? []).map((d) => {
+      const base = SMART_KIND_LABEL[d.kind] ?? tr("硬盘");
+      const n = (counts.get(base) ?? 0) + 1;
+      counts.set(base, n);
+      return { id: d.id, label: n > 1 ? `${base} ${n}` : base };
+    });
+  }, [devices]);
+  const curDev = devices?.find((d) => d.id === disk);
+
   return (
     <div className="tool-stack">
       <div className="tool-bar">
-        <CapsuleSeg options={ROOTS} value={disk} onChange={setDisk} />
+        {devices === null ? (
+          <span className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取磁盘列表…")}</span>
+        ) : tabs.length === 0 ? (
+          <span className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("没有可读取 S.M.A.R.T. 的磁盘")}</span>
+        ) : (
+          <CapsuleSeg options={tabs} value={disk} onChange={setDisk} />
+        )}
         <Button
           variant="ghost"
           className="ml-auto tool-touch"
@@ -221,6 +271,12 @@ export function SmartSection() {
           <RotateCw size={13} className={loading ? "animate-spin" : ""} />
         </Button>
       </div>
+      {curDev && (
+        <div className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+          {curDev.model ? `${curDev.model} · ` : ""}
+          {curDev.device}
+        </div>
+      )}
       {error && (
         <div className="tool-note" data-tone="err" role="alert">
           {error}

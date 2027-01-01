@@ -3,6 +3,7 @@ package hardware
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,7 +27,10 @@ type SmartAttr struct {
 // SmartReport is the JSON response served for a drive's S.M.A.R.T. query.
 type SmartReport struct {
 	Disk   string      `json:"disk"`
-	State  string      `json:"state"` // active | standby | unknown
+	Device string      `json:"device,omitempty"`
+	Model  string      `json:"model,omitempty"`
+	Kind   string      `json:"kind,omitempty"` // nvme | ssd | hdd | usb
+	State  string      `json:"state"`          // active | standby | unknown
 	Attrs  []SmartAttr `json:"attrs"`
 	ReadAt int64       `json:"readAt,omitempty"`
 }
@@ -48,6 +52,48 @@ func SmartDevices(site *config.SiteConfig) map[string]string {
 	}
 	if secondary != "" {
 		out["sata"] = "/dev/" + secondary
+	}
+	return out
+}
+
+// SmartDeviceInfo describes one S.M.A.R.T.-capable disk for the console tab list.
+type SmartDeviceInfo struct {
+	ID     string `json:"id"`
+	Device string `json:"device"`
+	Model  string `json:"model,omitempty"`
+	Kind   string `json:"kind"` // nvme | ssd | hdd | usb
+}
+
+// SmartDeviceInfos enumerates every disk that can be probed with smartctl:
+// the configured primary/secondary storage plus hot-plug USB drives.
+// Kind reflects what the disk actually is, so the console never labels an
+// SATA SSD as "NVMe" just because it is the primary drive.
+func SmartDeviceInfos(site *config.SiteConfig) []SmartDeviceInfo {
+	out := []SmartDeviceInfo{}
+	seen := map[string]bool{}
+	add := func(id, base string) {
+		if base == "" || seen[base] {
+			return
+		}
+		seen[base] = true
+		info := SmartDeviceInfo{ID: id, Device: "/dev/" + base, Model: readBlockModel(base, "")}
+		switch {
+		case strings.HasPrefix(base, "nvme"):
+			info.Kind = "nvme"
+		case detectDiskTransport(base) == "USB":
+			info.Kind = "usb"
+		case ReadTrim(filepath.Join("/sys/block", base, "queue/rotational")) == "1":
+			info.Kind = "hdd"
+		default:
+			info.Kind = "ssd"
+		}
+		out = append(out, info)
+	}
+	primary, secondary := TrackedBlockDevices(site)
+	add(primary, primary)
+	add(secondary, secondary)
+	for _, base := range usbStorageDisks(seen) {
+		add("usb-"+base, base)
 	}
 	return out
 }
@@ -111,7 +157,8 @@ func ParseDrivePower(out string) string {
 // SmartDeps supplies runtime dependencies for HandleSmart.
 type SmartDeps struct {
 	Cache           *SmartCache
-	Devices         map[string]string // see SmartDevices
+	Devices         map[string]string        // legacy id -> device; see SmartDevices
+	DeviceInfos     func() []SmartDeviceInfo // dynamic disk list; empty ?disk= returns it
 	ProbeSlot       chan struct{}
 	Run             ToolExecFunc
 	ObserveSATAHeat func(temp float64)
@@ -119,14 +166,45 @@ type SmartDeps struct {
 
 // HandleSmart serves on-demand S.M.A.R.T. attributes without waking a sleeping SATA disk.
 // Full attributes for a spinning disk are read only while it is already spinning.
+// A GET without ?disk= returns the device list instead of a report.
 func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 	if r.Method != http.MethodGet {
 		httpx.WriteAPIError(w, http.StatusMethodNotAllowed, httpx.CodeMethodNotAllowed, "method not allowed")
 		return
 	}
 	disk := r.URL.Query().Get("disk")
-	dev, ok := deps.Devices[disk]
-	if !ok {
+	if disk == "" {
+		infos := []SmartDeviceInfo{}
+		if deps.DeviceInfos != nil {
+			infos = deps.DeviceInfos()
+		}
+		httpx.WriteJSON(w, map[string]any{"devices": infos})
+		return
+	}
+	dev, kind, model := "", "", ""
+	if deps.DeviceInfos != nil {
+		for _, info := range deps.DeviceInfos() {
+			if info.ID == disk {
+				dev, kind, model = info.Device, info.Kind, info.Model
+				break
+			}
+		}
+	}
+	if dev == "" {
+		var ok bool
+		if dev, ok = deps.Devices[disk]; ok {
+			// Legacy id: derive the kind conservatively from the device node.
+			switch {
+			case strings.HasPrefix(dev, "/dev/nvme"):
+				kind = "nvme"
+			case DetectDiskTransport(strings.TrimPrefix(dev, "/dev/")) == "USB":
+				kind = "usb"
+			default:
+				kind = "hdd"
+			}
+		}
+	}
+	if dev == "" {
 		httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "invalid disk")
 		return
 	}
@@ -134,7 +212,7 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 	cached, hit := deps.Cache.last[disk]
 	deps.Cache.mu.Unlock()
 	fresh := hit && time.Since(time.UnixMilli(cached.ReadAt)) < 5*time.Minute
-	if fresh && disk != "sata" {
+	if fresh && kind != "hdd" {
 		httpx.WriteJSON(w, cached)
 		return
 	}
@@ -143,8 +221,8 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		return
 	}
 	defer func() { <-deps.ProbeSlot }()
-	rep := SmartReport{Disk: disk, State: "active", Attrs: []SmartAttr{}}
-	if disk == "sata" {
+	rep := SmartReport{Disk: disk, Device: dev, Model: model, Kind: kind, State: "active", Attrs: []SmartAttr{}}
+	if kind == "hdd" {
 		out, err := deps.Run(r.Context(), ToolCmd{Class: "probe", Name: "hdparm", Args: []string{"-C", dev}, Timeout: 3 * time.Second, MaxOut: 4096})
 		rep.State = "unknown"
 		if err == nil {
@@ -166,7 +244,7 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		}
 	}
 	args := []string{"-A", dev}
-	if disk == "sata" {
+	if kind == "hdd" {
 		args = []string{"-n", "standby", "-A", dev}
 	}
 	out, err := deps.Run(r.Context(), ToolCmd{Class: "probe", Name: "smartctl", Args: args, Timeout: 10 * time.Second, MaxOut: 64 << 10})
@@ -183,7 +261,7 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		httpx.WriteAPIError(w, http.StatusBadGateway, httpx.CodeBadGateway, "未读到 S.M.A.R.T. 属性")
 		return
 	}
-	if disk == "sata" && deps.ObserveSATAHeat != nil {
+	if kind == "hdd" && deps.ObserveSATAHeat != nil {
 		// Use only an already requested reading from an awake disk.
 		for _, attr := range rep.Attrs {
 			if attr.ID == 194 {

@@ -349,6 +349,25 @@ Percentage Used:                    3%
 		t.Fatalf("SATA standby cached: %d %s", rec.Code, rec.Body.String())
 	}
 
+	// Device list: GET without disk returns infos; a dynamic id resolves to a report.
+	infos := []SmartDeviceInfo{{ID: "sdc", Device: "/dev/sdc", Model: "Test SSD", Kind: "usb"}}
+	deps.DeviceInfos = func() []SmartDeviceInfo { return infos }
+	rec = httptest.NewRecorder()
+	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart", nil), deps)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"sdc"`) || !strings.Contains(rec.Body.String(), "Test SSD") {
+		t.Fatalf("device list: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=sdc", nil), deps)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"kind":"usb"`) || !strings.Contains(rec.Body.String(), "Power_On_Hours") {
+		t.Fatalf("dynamic disk report: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=nope", nil), deps)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown dynamic disk: %d", rec.Code)
+	}
+
 	// Empty smartctl output -> 502 & ErrToolBusy -> 429
 	depsEmpty := SmartDeps{
 		Cache:     &SmartCache{},

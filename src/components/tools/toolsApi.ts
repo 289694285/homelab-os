@@ -331,9 +331,18 @@ export interface SmartAttr {
 }
 export interface SmartReport {
   disk: string;
+  device?: string;
+  model?: string;
+  kind?: string;
   state: string;
   attrs: SmartAttr[];
   readAt?: number;
+}
+export interface SmartDeviceInfo {
+  id: string;
+  device: string;
+  model?: string;
+  kind: string; // nvme | ssd | hdd | usb
 }
 export interface SambaSession {
   ip: string;

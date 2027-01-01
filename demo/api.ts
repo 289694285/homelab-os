@@ -483,6 +483,7 @@ const POST: Record<string, Handler> = {
   "control/emergency": ({ body }) => { const d = byMac(body.mac); if (d) state.lifted.set(d.mac, Date.now() + 3600e3); return { status: controlStatus() }; },
   "control/role": ({ body }) => { state.roles[String(body.mac).toUpperCase()] = String(body.role); return { status: controlStatus() }; },
   "control/trust": () => { state.trusted = true; return { status: controlStatus() }; },
+  "control/forget": () => { state.trusted = true; return { status: controlStatus() }; },
   "policy/device-control": savePolicy,
   "clients/alias": ({ body }) => { const d = byMac(body.mac); if (d) d.name = String(body.alias || d.host); return { ok: !!d }; },
   "floorplan/pins": ({ body }) => { floorplan.savePins(body.pins ?? body); return floorplan.pinState(); },

@@ -7,7 +7,7 @@ import {
 import { pollVisible } from "../../engine/visiblePolling";
 import { Button } from "../ui/Primitives";
 import { useConfirmedAction, useControlStatus } from "./controlHooks";
-import { armGuard, controlStore, formatRemaining, isPaused, modeLabel, releaseDevice, sameMac, statusChips, trustDevice, type ControlStatus } from "./controlModel";
+import { armGuard, controlStore, forgetDevice, formatRemaining, isPaused, modeLabel, releaseDevice, sameMac, statusChips, trustDevice, type ControlStatus } from "./controlModel";
 
 /**
  * Always-on strip under the top bar. It renders nothing unless a device is
@@ -18,7 +18,9 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
   const status = useControlStatus();
   const [open, setOpen] = useState(false);
   const [releasing, setReleasing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const releaseGuard = useRef(armGuard());
+  const deleteGuard = useRef(armGuard());
   const action = useConfirmedAction();
 
   useEffect(() => {
@@ -37,6 +39,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
     action.cancel();
     action.setError(null);
     setReleasing(null);
+    setDeleting(null);
     setOpen(false);
   };
 
@@ -60,6 +63,12 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
     if (!releaseGuard.current.ready()) return;
     setReleasing(null);
     void run(() => releaseDevice(mac));
+  };
+  const forget = (mac: string) => {
+    if (deleting !== mac) { deleteGuard.current.arm(); setDeleting(mac); return; }
+    if (!deleteGuard.current.ready()) return;
+    setDeleting(null);
+    void run(() => forgetDevice(mac));
   };
 
   return (
@@ -101,6 +110,9 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                 </button>
                 <div className="control-actions">
                   <Button className="control-action" variant="secondary" onClick={() => void run(() => trustDevice(d.mac))}>{tr("信任")}</Button>
+                  <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "ghost"} onClick={() => forget(d.mac)}>
+                    {deleting === d.mac ? tr("确认删除") : tr("删除")}
+                  </Button>
                   <Button className="control-action" onClick={() => openDevice(d.mac)}>{tr("高级管控")}</Button>
                   <Button className="control-action" data-net={paused ? "paused" : "ok"} variant="secondary" aria-pressed={paused}
                     disabled={action.busy || (!paused && !writable)}

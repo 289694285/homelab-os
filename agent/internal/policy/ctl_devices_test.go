@@ -53,6 +53,34 @@ func TestTrustFailureLeavesBookUnchanged(t *testing.T) {
 	}
 }
 
+func TestForgetRemovesEveryRecord(t *testing.T) {
+	const mac = "02:00:00:00:00:31"
+	b, repair := brokenBook(t)
+	b.Pending = []Notice{{MAC: mac}}
+	b.Roles[mac], b.Known[mac], b.Seen[mac] = "iot", 1, 1
+	b.announced = map[string]bool{mac: true}
+	if b.Forget(mac) == nil {
+		t.Fatal("expected the write to fail")
+	}
+	if len(b.Pending) != 1 || b.Roles[mac] != "iot" || b.Known[mac] == 0 || b.Seen[mac] == 0 {
+		t.Fatal("failed write changed the book")
+	}
+	repair()
+	if err := b.Forget(mac); err != nil {
+		t.Fatal(err)
+	}
+	got := NewDeviceBookAt(b.path)
+	if len(got.Pending) != 0 || got.Roles[mac] != "" || got.Known[mac] != 0 || got.Seen[mac] != 0 {
+		t.Fatalf("records survived forget: %+v", got)
+	}
+	if _, ok := b.announced[mac]; ok {
+		t.Fatal("announcement flag survived forget")
+	}
+	if err := b.Forget("not-a-mac"); err == nil {
+		t.Fatal("an invalid address must be rejected")
+	}
+}
+
 func TestObservedDevicesRetrySave(t *testing.T) {
 	b, repair := brokenBook(t)
 	b.Known["02:00:00:00:00:22"] = 1

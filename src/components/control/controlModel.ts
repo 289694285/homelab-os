@@ -226,6 +226,7 @@ export const releaseDevice = (mac: string) => post<{ status: ControlStatus }>("/
 export const wakeDevice = (mac: string) => post<{ ok: boolean }>("/api/v1/control/wol", { mac });
 export const setDeviceRole = (mac: string, role: string) => post<{ status: ControlStatus }>("/api/v1/control/role", { mac, role });
 export const trustDevice = (mac: string, role = "") => post<{ status: ControlStatus }>("/api/v1/control/trust", { mac, role });
+export const forgetDevice = (mac: string) => post<{ status: ControlStatus }>("/api/v1/control/forget", { mac });
 export const fetchSqm = () => get<SqmState>("/api/v1/system/sqm-mode");
 export const fetchUpnp = () => get<UpnpState>("/api/v1/control/upnp");
 export function diagnose(target: { mac?: string; ip?: string; domain?: string }): Promise<DiagReport> {

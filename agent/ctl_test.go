@@ -247,7 +247,7 @@ func TestControlRoutes(t *testing.T) {
 	if code, _ := ctlCall(t, mux, lan, "/api/v1/control/diagnose?domain=bad_domain/..", ""); code != 400 {
 		t.Fatal("diagnose input", code)
 	}
-	for _, path := range []string{"status", "prepare", "device", "emergency", "clear", "wol", "role", "trust", "diagnose", "upnp", "upnp/revoke"} {
+	for _, path := range []string{"status", "prepare", "device", "emergency", "clear", "wol", "role", "trust", "forget", "diagnose", "upnp", "upnp/revoke"} {
 		if _, pattern := mux.Handler(&http.Request{Method: "GET", URL: &url.URL{Path: "/api/v1/control/" + path}}); pattern != "/api/v1/control/"+path {
 			t.Errorf("%s routed to %q", path, pattern)
 		}
@@ -322,7 +322,7 @@ func TestRestrictionsShareNetworkChangeSlot(t *testing.T) {
 			t.Errorf("ctlRestricts(%s) != %v", body, want)
 		}
 	}
-	for _, path := range []string{"/api/v1/control/clear", "/api/v1/control/prepare", "/api/v1/control/trust", "/api/v1/control/role"} {
+	for _, path := range []string{"/api/v1/control/clear", "/api/v1/control/prepare", "/api/v1/control/trust", "/api/v1/control/forget", "/api/v1/control/role"} {
 		if ctlRestricts(httptest.NewRequest("POST", path, strings.NewReader(`{"action":"pause"}`))) {
 			t.Errorf("%s must not wait for a network change", path)
 		}

@@ -6,7 +6,7 @@ import { createLiveBaseSnapshot, mergeLiveTelemetry } from "../src/engine/liveAd
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import {
-  armGuard, commitControl, controlStore, formatRemaining, isRandomMac, prepareControl, sqmBody, statusChips,
+  armGuard, commitControl, controlStore, forgetDevice, formatRemaining, isRandomMac, prepareControl, sqmBody, statusChips,
 } from "../src/components/control/controlModel.ts";
 
 let vite;
@@ -107,6 +107,16 @@ test("a restriction is two requests: the gateway issues a ticket, then the same 
   assert.equal(guard.ready(), false);
 });
 
+test("deleting a new device posts its address to the forget endpoint", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (path, init) => {
+    calls.push([path, JSON.parse(init.body)]);
+    return Response.json({ ok: true, status: idle });
+  });
+  await forgetDevice("3A:00:00:00:00:09");
+  assert.deepEqual(calls, [["/api/v1/control/forget", { mac: "3A:00:00:00:00:09" }]]);
+});
+
 test("control writes stay isolated inside control components and diagnostics stay compact", async () => {
   const { ConnectivityDiagnoser } = await component("ConnectivityDiagnoser");
   const diag = render(ConnectivityDiagnoser, { mac: "AA:BB:CC:00:00:01" });
@@ -194,13 +204,13 @@ test("status reads share a request, respect visibility and timeout, and cannot o
   assert.doesNotMatch(bar, /setInterval/);
 });
 
-test("an error with no limited devices still keeps the clear retry in the expanded strip", async () => {
+test("an error with no limited devices still shows in the expanded strip", async () => {
   const { ControlStatusBar } = await vite.ssrLoadModule("/src/components/control/ControlStatusBar.tsx?expanded");
   const store = (await vite.ssrLoadModule("/src/components/control/controlModel.ts")).controlStore;
   store.set({ ...idle, devices: [], error: "内核状态未知，请重试解除" });
   const bar = render(ControlStatusBar, {});
   assert.match(bar, /内核状态未知，请重试解除/);
-  assert.match(bar, /解除全部限制/);
+  assert.doesNotMatch(bar, /解除全部限制/);
   store.set(null);
 });
 
@@ -211,8 +221,8 @@ test("expanded status bar routes to device control without offering an inline pa
   t.after(() => store.set(null));
   const { ControlStatusBar } = await vite.ssrLoadModule("/src/components/control/ControlStatusBar.tsx?expanded");
   const expanded = render(ControlStatusBar, { onOpenDevice: () => true });
-  assert.match(expanded, /新手机.*信任.*高级管控/s);
-  assert.doesNotMatch(expanded, /暂停|断开外网|确认操作/);
+  assert.match(expanded, /新手机.*信任.*删除.*高级管控/s);
+  assert.doesNotMatch(expanded, /确认删除|暂停|断开外网|确认操作/);
   assert.doesNotMatch(read("src/components/control/ControlStatusBar.tsx"), /action: "(pause|lan)"|prepareControl|commitControl/);
 });
 

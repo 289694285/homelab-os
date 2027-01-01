@@ -248,6 +248,25 @@ func (b *DeviceBook) Trust(mac, role string) error {
 	})
 }
 
+// Forget deletes every record kept for one device: its pending notice, role,
+// known and last-seen entries. A device that returns later is discovered from
+// scratch, exactly as if its records had aged out.
+func (b *DeviceBook) Forget(mac string) error {
+	mac = UpperMAC(mac)
+	if mac == "" {
+		return errors.New("无效参数")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.updateLocked(func() error {
+		if i := b.pendingLocked(mac); i >= 0 {
+			b.Pending = append(b.Pending[:i], b.Pending[i+1:]...)
+		}
+		b.forgetLocked(mac)
+		return nil
+	})
+}
+
 const deviceSaveRetry = 30 * time.Second
 
 // saveObservedLocked persists what sampling found. A failed write is kept and

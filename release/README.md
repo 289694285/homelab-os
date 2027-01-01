@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r40 | 新设备提醒行在「信任」后新增「删除」按钮（二次确认），调用网关 `/api/v1/control/forget` 删除设备的新设备提醒及角色/已知/最后在线记录，并写入审计日志 |
 | 1.0-r39 | Home Assistant 图标换新：Docker 容器与应用、设备拓扑/列表统一使用新的「彩虹电路屋」图标 |
 | 1.0-r38 | 修复选中未挂载 USB 盘时在线文件读取报 `invalid drive root`：改为显示「该存储卷未挂载」，挂载后重新加载自动跟随到已挂载分区；切换器标注「未挂载」 |
 | 1.0-r37 | 修复 USB 桥接 U 盘 S.M.A.R.T. 报「未读到属性」：回退 `smartctl -d sat,auto -a` 读取 SCSI SMART 健康状态/温度，无 SMART 的 USB 盘显示友好提示 |

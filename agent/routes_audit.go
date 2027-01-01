@@ -86,6 +86,7 @@ var auditedWrites = map[string][2]string{
 	"/api/v1/control/upnp/revoke":          {"撤销 UPnP 映射", "warn"},
 	"/api/v1/control/role":                 {"设备角色变更", "info"},
 	"/api/v1/control/trust":                {"信任新设备", "notice"},
+	"/api/v1/control/forget":               {"删除设备记录", "warn"},
 	"/api/v1/system/port-forwards":         {"端口转发规则变更", "warn"},
 	"/api/v1/autopilot/mode":               {"代理自动切换模式变更", "notice"},
 	"/api/v1/autopilot/lane-lock":          {"代理自动切换线路锁定变更", "notice"},

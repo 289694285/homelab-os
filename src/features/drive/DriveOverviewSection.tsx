@@ -227,6 +227,42 @@ export function MsataSsdCadWireframe() {
   );
 }
 
+export function UsbStickCadWireframe() {
+  return (
+    <svg viewBox="0 0 168 56" className="h-full w-full text-[var(--u5-ink-2)]" fill="none" aria-hidden="true">
+      <g transform="translate(1,1)">
+        {/* USB-A metal shell */}
+        <rect x={0.6} y={13.5} width={35} height={27} rx={1.6} stroke="currentColor" strokeOpacity={0.52} strokeWidth={1.35} fill="currentColor" fillOpacity={0.05} />
+        <rect x={6.5} y={19.5} width={15} height={5.2} rx={1} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.05} />
+        <rect x={6.5} y={29.3} width={15} height={5.2} rx={1} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.05} />
+        <line x1={35.6} y1={18.5} x2={44} y2={13.5} stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
+        <line x1={35.6} y1={35.5} x2={44} y2={40.5} stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
+        {/* shell crimp seams */}
+        <line x1={4} y1={13.5} x2={4} y2={40.5} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1} />
+        <line x1={31.6} y1={13.5} x2={31.6} y2={40.5} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1} />
+        {/* plastic body */}
+        <path
+          d="M46 9 H126 Q141 9 148 16.5 Q152 21 152 27 Q152 33 148 37.5 Q141 45 126 45 H46 Q38 45 38 38 V16 Q38 9 46 9 Z"
+          stroke="currentColor"
+          strokeOpacity={0.55}
+          strokeWidth={1.5}
+          fill="currentColor"
+          fillOpacity={0.035}
+        />
+        {/* cap seam */}
+        <line x1={52} y1={9} x2={52} y2={45} stroke="currentColor" strokeOpacity={0.28} strokeWidth={1} />
+        {/* label area */}
+        <rect x={62} y={17} width={54} height={20} rx={2} stroke="currentColor" strokeOpacity={0.32} strokeWidth={1.05} />
+        <path d="M66 23 H100 M66 27 H112 M66 31 H96" stroke="currentColor" strokeOpacity={0.28} strokeWidth={1} />
+        {/* LED */}
+        <circle cx={126} cy={27} r={2.3} fill="currentColor" fillOpacity={0.52} />
+        {/* lanyard hole */}
+        <circle cx={142} cy={27} r={4.6} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.1} />
+      </g>
+    </svg>
+  );
+}
+
 export function Sata25HddCadWireframe({ awake }: { awake: boolean }) {
   return (
     <svg viewBox="0 0 202 142" className="h-full w-full text-[var(--u5-ink-2)]" fill="none" aria-hidden="true">
@@ -314,6 +350,10 @@ export function MobileDriveSelector({
               {isNvme ? (
                 <div className="h-[16px] w-[58px] shrink-0">
                   <NvmeM2CadWireframe />
+                </div>
+              ) : isUsb ? (
+                <div className="h-[16px] w-[50px] shrink-0">
+                  <UsbStickCadWireframe />
                 </div>
               ) : isSsd ? (
                 <div className="h-[20px] w-[34px] shrink-0">
@@ -460,6 +500,10 @@ export function DesktopDriveBayGrid({
                   <div className="h-[28px] w-[102px]">
                     <NvmeM2CadWireframe />
                   </div>
+                ) : isUsb ? (
+                  <div className="h-[34px] w-[102px]">
+                    <UsbStickCadWireframe />
+                  </div>
                 ) : isSsd ? (
                   <div className="h-[38px] w-[65px]">
                     <MsataSsdCadWireframe />
@@ -559,6 +603,10 @@ export function DesktopDriveSlimSwitcher({
                 {isNvme ? (
                   <div className="h-[18px] w-[66px]">
                     <NvmeM2CadWireframe />
+                  </div>
+                ) : isUsb ? (
+                  <div className="h-[18px] w-[54px]">
+                    <UsbStickCadWireframe />
                   </div>
                 ) : isSsd ? (
                   <div className="h-[22px] w-[38px]">

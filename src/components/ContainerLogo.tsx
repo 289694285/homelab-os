@@ -1,4 +1,5 @@
 // Flat semantic container logos (zero gradients)
+import haIcon from "../assets/home-assistant.png";
 
 /**
  * Automatic crisp vector brand logos for Homelab Docker containers.
@@ -66,32 +67,17 @@ export function ContainerLogo({
     );
   }
 
-  // Home Assistant — iconic cyan-blue house with circuit-node branches
+  // Home Assistant — custom rainbow circuit-house brand mark
   if (key.includes("home-assistant") || key.includes("homeassistant") || key.includes("hass")) {
     return (
-      <div
+      <img
+        src={haIcon}
+        alt="Home Assistant"
+        width={size}
+        height={size}
         style={{ width: size, height: size }}
-        className="flex shrink-0 items-center justify-center rounded-[var(--u5-r-ctrl)] bg-[#0EA5E9]"
-      >
-        <svg width={size * 0.64} height={size * 0.64} viewBox="0 0 32 32" fill="none" aria-label="Home Assistant">
-          {/* House outer roof & walls */}
-          <path
-            d="M16 5.5L5.5 15.2H8.5V25.5C8.5 26.05 8.95 26.5 9.5 26.5H22.5C23.05 26.5 23.5 26.05 23.5 25.5V15.2H26.5L16 5.5Z"
-            fill="#FFFFFF"
-            fillOpacity="0.18"
-            stroke="#FFFFFF"
-            strokeWidth="1.9"
-            strokeLinejoin="round"
-          />
-          {/* Central stem & 2 side circuit branches */}
-          <path d="M16 26V13.8" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" />
-          <path d="M16 21.5L12.2 17.8" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M16 19.6L19.8 16.2" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="16" cy="12.6" r="1.7" fill="#FFFFFF" />
-          <circle cx="11.6" cy="17.2" r="1.5" fill="#FFFFFF" />
-          <circle cx="20.4" cy="15.6" r="1.5" fill="#FFFFFF" />
-        </svg>
-      </div>
+        className="shrink-0 object-contain"
+      />
     );
   }
 

@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r39 | Home Assistant 图标换新：Docker 容器与应用、设备拓扑/列表统一使用新的「彩虹电路屋」图标 |
 | 1.0-r38 | 修复选中未挂载 USB 盘时在线文件读取报 `invalid drive root`：改为显示「该存储卷未挂载」，挂载后重新加载自动跟随到已挂载分区；切换器标注「未挂载」 |
 | 1.0-r37 | 修复 USB 桥接 U 盘 S.M.A.R.T. 报「未读到属性」：回退 `smartctl -d sat,auto -a` 读取 SCSI SMART 健康状态/温度，无 SMART 的 USB 盘显示友好提示 |
 | 1.0-r34 | 修复 sing-box 组测延迟超时（8s→120s）与规则集合列表恒为 0（原生 rule_set 回退解析）；兜底组（漏网之鱼）固定排末尾；流速粒子图例显示实时速率 |

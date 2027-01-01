@@ -1,5 +1,6 @@
 import { tr } from "../i18n/index.ts";
 import { N150Chassis } from "./N150Chassis";
+import haIcon from "../assets/home-assistant.png";
 import type { DeviceKind, EthernetPort } from "../types/network";
 
 export type GlyphKind =
@@ -1345,13 +1346,11 @@ export function HardwareGlyph({
 
       case "home-assistant":
         return (
-          <svg viewBox="0 0 48 48" className="h-10 w-10 drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]" aria-label={tr("Home Assistant 主机")}>
-            <path d="M8 23 24 9l16 14" fill="none" stroke="#0ea5e9" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M12 22v16a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V22" fill="#f0f9ff" stroke="#7dd3fc" strokeWidth="1.6" strokeLinejoin="round" />
-            <circle cx="24" cy="28" r="4.2" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="1.4" />
-            <circle cx="24" cy="28" r="1.8" fill="#0ea5e9" />
-            <path d="M24 22.5v1.5M24 32v1.5M18.5 28H20M28 28h1.5" stroke="#0ea5e9" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
+          <img
+            src={haIcon}
+            alt={tr("Home Assistant 主机")}
+            className="h-10 w-10 object-contain drop-shadow-[0_2px_4px_rgba(14,165,233,0.18)]"
+          />
         );
 
       case "electronic-fence":

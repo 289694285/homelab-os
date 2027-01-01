@@ -97,7 +97,7 @@ export function ClientsV5({
 
   const managedClient = useCallback(
     (c: ClientDevice) =>
-      c.fixedIp || c.internetPaused || c.scheduleEnabled || managedMacs.has(c.mac?.toUpperCase()),
+      c.internetPaused || c.scheduleEnabled || managedMacs.has(c.mac?.toUpperCase()),
     [managedMacs],
   );
 

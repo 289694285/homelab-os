@@ -1315,6 +1315,8 @@ export const EN: Record<string, string> = {
   "返回在线设备": "Back to online devices",
   "查看连接流": "View connections",
   "固定 IP": "Static IP",
+  "固定IP": "Fixed IP",
+  "固定IP {0}": "Fixed IP {0}",
   "实时速率": "Live rate",
   "累计吞吐": "Total traffic",
   "接入质量": "Link quality",

@@ -1312,6 +1312,8 @@ export const VI: Record<string, string> = {
   "返回在线设备": "Quay lại thiết bị online",
   "查看连接流": "Xem kết nối",
   "固定 IP": "IP tĩnh",
+  "固定IP": "IP cố định",
+  "固定IP {0}": "IP cố định {0}",
   "实时速率": "Tốc độ trực tiếp",
   "累计吞吐": "Tổng lưu lượng",
   "接入质量": "Chất lượng kết nối",

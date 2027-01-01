@@ -328,7 +328,7 @@ function ClientMobileRow({
   );
 }
 
-type ClientScope = "all" | "online" | "5g" | "2.4g" | "wired" | "managed";
+type ClientScope = "all" | "online" | "5g" | "2.4g" | "wired" | "fixed" | "managed";
 
 export function ClientListView({
   snap,
@@ -350,8 +350,9 @@ export function ClientListView({
     const g5 = snap.clients.filter((c) => c.online && c.band === "5g").length;
     const g24 = snap.clients.filter((c) => c.online && (c.band === "2.4g" || c.band === "iot")).length;
     const wired = snap.clients.filter((c) => c.online && c.band === "wired").length;
+    const fixed = snap.clients.filter((c) => c.fixedIp).length;
     const managed = snap.clients.filter(managedClient).length;
-    return { all, online, g5, g24, wired, managed };
+    return { all, online, g5, g24, wired, fixed, managed };
   }, [snap.clients, managedClient]);
 
   const filtered = useMemo(() => {
@@ -362,6 +363,7 @@ export function ClientListView({
         if (scope === "5g" && c.band !== "5g") return false;
         if (scope === "2.4g" && c.band !== "2.4g" && c.band !== "iot") return false;
         if (scope === "wired" && c.band !== "wired") return false;
+        if (scope === "fixed" && !c.fixedIp) return false;
         if (scope === "managed" && !managedClient(c)) return false;
         if (q) {
           const hay = `${c.alias || ""} ${c.name} ${c.hostname} ${c.ip} ${c.mac} ${c.model}`.toLowerCase();
@@ -424,6 +426,7 @@ export function ClientListView({
           {(
             [
               { id: "2.4g", label: "2.4G", count: counts.g24 },
+              { id: "fixed", label: tr("固定IP"), count: counts.fixed },
               { id: "managed", label: tr("已管控"), count: counts.managed },
             ] as const
           ).map((chip) => {
@@ -471,6 +474,7 @@ export function ClientListView({
               { id: "5g", label: `5G ${counts.g5}` },
               { id: "2.4g", label: `2.4G ${counts.g24}` },
               { id: "wired", label: tr("有线 {0}", counts.wired) },
+              { id: "fixed", label: tr("固定IP {0}", counts.fixed) },
               { id: "managed", label: tr("已管控 {0}", counts.managed) },
             ]}
           />

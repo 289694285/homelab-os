@@ -296,7 +296,9 @@ func HandleUsage(w http.ResponseWriter, r *http.Request, deps UsageDeps) {
 		return
 	}
 	rel, ok := CleanUsagePath(body.Path)
-	if !ok || body.Root != "nvme" && body.Root != "sata" {
+	// Any non-empty root id is accepted here; unknown roots (including paths
+	// outside the configured or hot-plug USB roots) are rejected by ResolvePath.
+	if !ok || body.Root == "" {
 		httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "无效路径")
 		return
 	}

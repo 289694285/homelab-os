@@ -461,9 +461,9 @@ func TestStorageUsageCacheParserAndHandler(t *testing.T) {
 		t.Fatalf("bad json status = %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	HandleUsage(rec, httptest.NewRequest(http.MethodPost, "/usage", strings.NewReader(`{"root":"usb","path":"/"}`)), deps)
+	HandleUsage(rec, httptest.NewRequest(http.MethodPost, "/usage", strings.NewReader(`{"root":"","path":"/"}`)), deps)
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("bad root status = %d", rec.Code)
+		t.Fatalf("empty root status = %d", rec.Code)
 	}
 	// SATA unconfirmed -> 428
 	rec = httptest.NewRecorder()
@@ -491,6 +491,14 @@ func TestStorageUsageCacheParserAndHandler(t *testing.T) {
 	HandleUsage(rec, httptest.NewRequest(http.MethodGet, "/usage?root=nvme&path=/", nil), deps)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"cached":true`) {
 		t.Fatalf("GET hit: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// POST usb root (hot-plug drive) scans like nvme; sata wake hooks stay off
+	markCalled, endCalled, activeCalled, auditCalled = false, false, false, false
+	rec = httptest.NewRecorder()
+	HandleUsage(rec, httptest.NewRequest(http.MethodPost, "/usage", strings.NewReader(`{"root":"usb-sdb1","path":"/"}`)), deps)
+	if rec.Code != http.StatusOK || markCalled || endCalled || activeCalled || auditCalled {
+		t.Fatalf("POST usb ok: %d marks=%v/%v/%v/%v", rec.Code, markCalled, endCalled, activeCalled, auditCalled)
 	}
 
 	// POST sata confirmed + partial error (du exited non-zero but printed total)
@@ -665,13 +673,16 @@ func TestStorageWakeCollectStorageAndCommon(t *testing.T) {
 	}
 
 	disks := ReadDisks(site, "active", time.Now(), map[string]DiskIORate{"sda": {ReadMBs: 1.2, WriteMBs: 3.4}}, func(float64) {})
-	// Where the mount table is readable (Linux), plain directories are not disks.
-	wantDisks := 3
 	if len(MountedPaths()) > 0 {
-		wantDisks = 0
-	}
-	if len(disks) != wantDisks {
-		t.Fatalf("ReadDisks len = %d, want %d: %+v", len(disks), wantDisks, disks)
+		// On a real Linux host the configured roots are plain directories and
+		// must not be reported as disks; only hot-plug USB disks may appear.
+		for _, d := range disks {
+			if d.Role != "usb" {
+				t.Fatalf("ReadDisks reported non-USB disk: %+v", d)
+			}
+		}
+	} else if len(disks) != 3 {
+		t.Fatalf("ReadDisks len = %d, want 3: %+v", len(disks), disks)
 	}
 	if ReadDisks(&config.SiteConfig{}, "", time.Time{}, nil, nil) != nil {
 		t.Fatal("empty site ReadDisks should be nil")

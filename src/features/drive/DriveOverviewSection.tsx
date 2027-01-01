@@ -232,9 +232,9 @@ export function UsbStickCadWireframe() {
     <svg viewBox="0 0 168 56" className="h-full w-full text-[var(--u5-ink-2)]" fill="none" aria-hidden="true">
       <g transform="translate(1,1)">
         {/* USB-A metal shell */}
-        <rect x={0.6} y={13.5} width={35} height={27} rx={1.6} stroke="currentColor" strokeOpacity={0.52} strokeWidth={1.35} fill="currentColor" fillOpacity={0.05} />
-        <rect x={6.5} y={19.5} width={15} height={5.2} rx={1} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.05} />
-        <rect x={6.5} y={29.3} width={15} height={5.2} rx={1} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.05} />
+        <rect x={0.6} y={13.5} width={35} height={27} rx={1.6} stroke="var(--u5-blue)" strokeOpacity={0.62} strokeWidth={1.35} fill="var(--u5-blue)" fillOpacity={0.12} />
+        <rect x={6.5} y={19.5} width={15} height={5.2} rx={1} stroke="var(--u5-blue)" strokeOpacity={0.5} strokeWidth={1.05} />
+        <rect x={6.5} y={29.3} width={15} height={5.2} rx={1} stroke="var(--u5-blue)" strokeOpacity={0.5} strokeWidth={1.05} />
         <line x1={35.6} y1={18.5} x2={44} y2={13.5} stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
         <line x1={35.6} y1={35.5} x2={44} y2={40.5} stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
         {/* shell crimp seams */}
@@ -246,16 +246,17 @@ export function UsbStickCadWireframe() {
           stroke="currentColor"
           strokeOpacity={0.55}
           strokeWidth={1.5}
-          fill="currentColor"
-          fillOpacity={0.035}
+          fill="var(--u5-blue)"
+          fillOpacity={0.05}
         />
         {/* cap seam */}
         <line x1={52} y1={9} x2={52} y2={45} stroke="currentColor" strokeOpacity={0.28} strokeWidth={1} />
         {/* label area */}
-        <rect x={62} y={17} width={54} height={20} rx={2} stroke="currentColor" strokeOpacity={0.32} strokeWidth={1.05} />
-        <path d="M66 23 H100 M66 27 H112 M66 31 H96" stroke="currentColor" strokeOpacity={0.28} strokeWidth={1} />
+        <rect x={62} y={17} width={54} height={20} rx={2} stroke="var(--u5-blue)" strokeOpacity={0.42} strokeWidth={1.05} fill="var(--u5-blue)" fillOpacity={0.08} />
+        <path d="M66 23 H100 M66 27 H112 M66 31 H96" stroke="var(--u5-blue)" strokeOpacity={0.36} strokeWidth={1} />
         {/* LED */}
-        <circle cx={126} cy={27} r={2.3} fill="currentColor" fillOpacity={0.52} />
+        <circle cx={126} cy={27} r={4.4} fill="var(--u5-blue)" fillOpacity={0.18} />
+        <circle cx={126} cy={27} r={2.3} fill="var(--u5-blue)" />
         {/* lanyard hole */}
         <circle cx={142} cy={27} r={4.6} stroke="currentColor" strokeOpacity={0.42} strokeWidth={1.1} />
       </g>

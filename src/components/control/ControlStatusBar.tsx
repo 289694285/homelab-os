@@ -19,6 +19,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
   const [open, setOpen] = useState(false);
   const [releasing, setReleasing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
   const releaseGuard = useRef(armGuard());
   const deleteGuard = useRef(armGuard());
   const action = useConfirmedAction();
@@ -40,6 +41,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
     action.setError(null);
     setReleasing(null);
     setDeleting(null);
+    setRestoreTarget(null);
     setOpen(false);
   };
 
@@ -56,6 +58,20 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
   const pauseTarget = action.armed && action.armed.intent.action === "pause"
     ? status.newDevices.find(n => sameMac(n.mac, action.armed!.intent.mac))
     : undefined;
+  // Restoring internet is confirmed the same way.
+  const restoreDev = restoreTarget
+    ? status.newDevices.find(n => sameMac(n.mac, restoreTarget))
+    : undefined;
+  const modal = pauseTarget
+    ? { dev: pauseTarget, mode: "pause" as const }
+    : restoreDev
+      ? { dev: restoreDev, mode: "restore" as const }
+      : null;
+  const closeModal = modal
+    ? modal.mode === "pause"
+      ? () => { if (!action.busy) action.cancel(); }
+      : () => setRestoreTarget(null)
+    : () => {};
 
   const run = async (work: () => Promise<{ status: ControlStatus }>) => {
     action.setError(null);
@@ -120,7 +136,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                     disabled={action.busy || (!paused && !writable)}
                     title={paused ? tr("点击恢复上网") : tr("点击暂停上网")}
                     onClick={() => {
-                      if (paused) void run(() => releaseDevice(d.mac));
+                      if (paused) setRestoreTarget(d.mac);
                       else void action.request({ action: "pause", mac: d.mac, duration: "forever" }, tr("暂停 {0} 上网", d.name));
                     }}>
                     {tr("禁止联网")}
@@ -145,15 +161,46 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
           )}
         </div>
       )}
-      {pauseTarget && action.armed && (
-        <div className="control-modal-backdrop" onClick={() => { if (!action.busy) action.cancel(); }}>
-          <div className="control-modal" role="dialog" aria-modal="true" aria-labelledby="control-pause-title"
-            onClick={e => e.stopPropagation()}>
-            <h2 id="control-pause-title">{tr("禁止 {0} 联网？", pauseTarget.name)}</h2>
-            <p>{tr("该设备将无法访问互联网，可随时点击「禁止联网」恢复")}</p>
+      {modal && (
+        <div className="control-modal-backdrop" onClick={closeModal}>
+          <div className="control-modal" role="dialog" aria-modal="true" aria-labelledby="control-modal-title"
+            data-tone={modal.mode} onClick={e => e.stopPropagation()}>
+            <div className="control-modal-head">
+              <div className="control-modal-icon" aria-hidden="true">
+                {modal.mode === "pause" ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" />
+                    <path d="M9 9.5l6 5M15 9.5l-6 5" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" />
+                    <path d="M9 12.2l2.1 2.1 4.2-4.3" />
+                  </svg>
+                )}
+              </div>
+              <div className="control-modal-headtext">
+                <h2 id="control-modal-title">
+                  {modal.mode === "pause" ? tr("禁止 {0} 联网？", modal.dev.name) : tr("恢复 {0} 联网？", modal.dev.name)}
+                </h2>
+                <p className="control-modal-desc">
+                  {modal.mode === "pause" ? tr("该设备将无法访问互联网，可随时点击「禁止联网」恢复") : tr("该设备将恢复互联网访问")}
+                </p>
+              </div>
+            </div>
+            <div className="control-modal-device">
+              <span className="control-modal-dot" aria-hidden="true" />
+              <span className="control-modal-name">{modal.dev.name}</span>
+              <span className="control-modal-mac">{modal.dev.mac}</span>
+            </div>
+            <div className="control-modal-divider" aria-hidden="true" />
             <div className="control-modal-actions">
-              <Button variant="secondary" disabled={action.busy} onClick={action.cancel}>{tr("取消")}</Button>
-              <Button variant="primary" disabled={action.busy} onClick={() => void action.confirm()}>{tr("确认禁止")}</Button>
+              <Button variant="secondary" disabled={modal.mode === "pause" && action.busy} onClick={closeModal}>{tr("取消")}</Button>
+              {modal.mode === "pause" ? (
+                <Button variant="danger-solid" disabled={action.busy} onClick={() => void action.confirm()}>{tr("确认禁止")}</Button>
+              ) : (
+                <Button variant="primary" onClick={() => { setRestoreTarget(null); void run(() => releaseDevice(modal.dev.mac)); }}>{tr("确认恢复")}</Button>
+              )}
             </div>
           </div>
         </div>

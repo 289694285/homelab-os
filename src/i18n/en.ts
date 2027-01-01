@@ -2676,5 +2676,7 @@ export const EN: Record<string, string> = {
   "禁止联网": "Block internet",
   "确认禁止": "Block",
   "禁止 {0} 联网？": "Block internet for {0}?",
+  "恢复 {0} 联网？": "Restore internet for {0}?",
+  "该设备将恢复互联网访问": "This device will regain internet access.",
   "该设备将无法访问互联网，可随时点击「禁止联网」恢复": "This device will lose internet access. Click “Block internet” again to restore it.",
 };

@@ -123,10 +123,11 @@ func SmartDeviceInfos(site *config.SiteConfig) []SmartDeviceInfo {
 	return out
 }
 
-// ParseSmartAttrs parses ATA table lines or NVMe health lines from smartctl output.
+// ParseSmartAttrs parses ATA table lines, NVMe health lines, or SCSI SMART
+// health lines (smartctl -d sat,auto -A on USB bridges) from smartctl output.
 func ParseSmartAttrs(out string) []SmartAttr {
 	attrs := []SmartAttr{}
-	table, health := false, false
+	table, health, scsi := false, false, false
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
 		switch {
@@ -136,8 +137,11 @@ func ParseSmartAttrs(out string) []SmartAttr {
 		case strings.HasPrefix(line, "SMART/Health Information"):
 			health = true
 			continue
+		case strings.HasPrefix(line, "=== START OF READ SMART DATA SECTION ==="):
+			scsi = true
+			continue
 		case line == "":
-			table = false
+			table, scsi = false, false
 			continue
 		}
 		if len(attrs) >= 96 {
@@ -158,13 +162,31 @@ func ParseSmartAttrs(out string) []SmartAttr {
 				Raw:    ClipText(strings.Join(f[9:], " "), 64),
 				Failed: f[8] != "-",
 			})
-		} else if health {
+		} else if health || scsi {
 			if k, v, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(v) != "" {
-				attrs = append(attrs, SmartAttr{Name: ClipText(k, 48), Raw: ClipText(v, 64)})
+				if scsi && !isScsiSmartKey(k) {
+					continue
+				}
+				v = strings.TrimSpace(v)
+				attrs = append(attrs, SmartAttr{
+					Name:   ClipText(strings.TrimSpace(k), 48),
+					Raw:    ClipText(v, 64),
+					Failed: strings.Contains(strings.ToUpper(v), "FAILED"),
+				})
 			}
 		}
 	}
 	return attrs
+}
+
+func isScsiSmartKey(k string) bool {
+	switch strings.TrimSpace(k) {
+	case "SMART Health Status", "Current Drive Temperature", "Drive Trip Temperature",
+		"Temperature", "Available Spare", "Percentage Used", "Critical Warning",
+		"Media and Data Integrity Errors", "Number of Error Information Log Entries":
+		return true
+	}
+	return false
 }
 
 // ParseDrivePower interprets hdparm -C output into active, standby, or unknown.
@@ -276,23 +298,43 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 			return
 		}
 	}
-	args := []string{"-A", dev}
+	prefix := []string{}
 	if kind == "hdd" {
-		args = []string{"-n", "standby", "-A", dev}
+		prefix = []string{"-n", "standby"}
 	}
-	out, err := deps.Run(r.Context(), ToolCmd{Class: "probe", Name: "smartctl", Args: args, Timeout: 10 * time.Second, MaxOut: 64 << 10})
+	runSmart := func(flag string, extra ...string) ([]byte, error) {
+		args := append(append([]string{}, extra...), prefix...)
+		args = append(args, flag, dev)
+		return deps.Run(r.Context(), ToolCmd{Class: "probe", Name: "smartctl", Args: args, Timeout: 10 * time.Second, MaxOut: 64 << 10})
+	}
+	// smartctl's exit status is a bit mask: the table can be valid on a non-zero exit.
+	out, err := runSmart("-A")
 	if r.Context().Err() != nil {
 		return
 	}
-	// smartctl's exit status is a bit mask: the table can be valid on a non-zero exit.
 	rep.Attrs = ParseSmartAttrs(string(out))
+	if len(rep.Attrs) == 0 && kind == "usb" {
+		// Many USB-to-storage bridges report "Unknown USB bridge" with the
+		// default probe; SAT auto + -a exposes SCSI SMART health/temperature.
+		out2, err2 := runSmart("-a", "-d", "sat,auto")
+		if r.Context().Err() != nil {
+			return
+		}
+		if attrs2 := ParseSmartAttrs(string(out2)); len(attrs2) > 0 {
+			out, err, rep.Attrs = out2, err2, attrs2
+		}
+	}
 	if len(rep.Attrs) == 0 {
 		if errors.Is(err, ErrToolBusy) {
 			WriteBusy(w, "已有检测在进行")
 			return
 		}
-		httpx.WriteAPIError(w, http.StatusBadGateway, httpx.CodeBadGateway, "未读到 S.M.A.R.T. 属性")
-		return
+		if kind == "usb" {
+			rep.Attrs = []SmartAttr{{Name: "S.M.A.R.T.", Raw: "此 USB 设备不提供 S.M.A.R.T. 属性"}}
+		} else {
+			httpx.WriteAPIError(w, http.StatusBadGateway, httpx.CodeBadGateway, "未读到 S.M.A.R.T. 属性")
+			return
+		}
 	}
 	if kind == "hdd" && deps.ObserveSATAHeat != nil {
 		// Use only an already requested reading from an awake disk.

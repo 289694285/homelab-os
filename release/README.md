@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r37 | 修复 USB 桥接 U 盘 S.M.A.R.T. 报「未读到属性」：回退 `smartctl -d sat,auto -a` 读取 SCSI SMART 健康状态/温度，无 SMART 的 USB 盘显示友好提示 |
 | 1.0-r34 | 修复 sing-box 组测延迟超时（8s→120s）与规则集合列表恒为 0（原生 rule_set 回退解析）；兜底组（漏网之鱼）固定排末尾；流速粒子图例显示实时速率 |
 | 1.0-r36 | SMART 页固定显示 NVMe/固态/机械三类（无盘显示空态），USB 存储仅在插盘时出现、拔盘自动隐藏；设备列表 10 秒自动刷新 |
 | 1.0-r35 | SMART 健康页页签按真实磁盘动态生成（NVMe/固态/机械/USB），无 NVMe 设备不再显示 NVMe 页签；显示磁盘型号与设备节点；休眠保护仅对机械盘生效 |

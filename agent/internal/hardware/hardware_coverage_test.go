@@ -261,6 +261,19 @@ Percentage Used:                    3%
 		t.Fatalf("ParseSmartAttrs NVMe = %+v", nvme)
 	}
 
+	scsiOut := `
+=== START OF READ SMART DATA SECTION ===
+SMART Health Status: OK
+Current Drive Temperature:     0 C
+Drive Trip Temperature:        0 C
+
+Error Counter logging not supported
+`
+	scsi := ParseSmartAttrs(scsiOut)
+	if len(scsi) != 3 || scsi[0].Name != "SMART Health Status" || scsi[0].Raw != "OK" || scsi[1].Raw != "0 C" {
+		t.Fatalf("ParseSmartAttrs SCSI = %+v", scsi)
+	}
+
 	if ParseDrivePower("drive state is:  active/idle") != "active" ||
 		ParseDrivePower("drive state is:  standby") != "standby" ||
 		ParseDrivePower("drive state is:  sleeping") != "standby" ||
@@ -359,7 +372,7 @@ Percentage Used:                    3%
 	}
 	rec = httptest.NewRecorder()
 	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=sdc", nil), deps)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"kind":"usb"`) || !strings.Contains(rec.Body.String(), "Power_On_Hours") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"kind":"usb"`) || !strings.Contains(rec.Body.String(), "Temperature Celsius") {
 		t.Fatalf("dynamic disk report: %d %s", rec.Code, rec.Body.String())
 	}
 	rec = httptest.NewRecorder()
@@ -393,6 +406,39 @@ Percentage Used:                    3%
 	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=nvme", nil), depsEmpty)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("busy tool status = %d", rec.Code)
+	}
+
+	// USB bridge: default probe has no attribute table, -d sat,auto exposes SCSI SMART health.
+	usbDeps := SmartDeps{
+		Cache:     &SmartCache{},
+		DeviceInfos: func() []SmartDeviceInfo {
+			return []SmartDeviceInfo{{ID: "usb", Device: "/dev/sdb", Model: "aigo U351", Kind: "usb"}}
+		},
+		ProbeSlot: make(chan struct{}, 1),
+		Run: func(_ context.Context, cmd ToolCmd) ([]byte, error) {
+			if strings.Contains(strings.Join(cmd.Args, " "), "sat,auto") {
+				return []byte(scsiOut), nil
+			}
+			return []byte("/dev/sdb: Unknown USB bridge [0x3535:0x6387]\nPlease specify device type with the -d option.\n"), nil
+		},
+	}
+	rec = httptest.NewRecorder()
+	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=usb", nil), usbDeps)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "SMART Health Status") || !strings.Contains(rec.Body.String(), "OK") {
+		t.Fatalf("USB SAT auto health: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// USB device with no SMART at all -> friendly row instead of a hard error.
+	usbNone := SmartDeps{
+		Cache:       &SmartCache{},
+		DeviceInfos: usbDeps.DeviceInfos,
+		ProbeSlot:   make(chan struct{}, 1),
+		Run:         func(context.Context, ToolCmd) ([]byte, error) { return []byte("no smart"), nil },
+	}
+	rec = httptest.NewRecorder()
+	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=usb", nil), usbNone)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "不提供 S.M.A.R.T.") {
+		t.Fatalf("USB unsupported: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

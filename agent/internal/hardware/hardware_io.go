@@ -102,98 +102,6 @@ func describeUSB(path string, bus int, devPath string) model.USBDevice {
 	return d
 }
 
-type usbConnector struct {
-	port  int
-	hasSS bool
-	label string
-	paths []string
-}
-
-// detectUSBConnectors maps the controller's external root ports. A physical
-// USB 3 connector exposes both a USB 2 lane and a USB 3 lane; Linux numbers the
-// paired root ports the same on both root hubs, so they merge into one slot.
-// Hotplug ports are external connectors; hardwired ports stay internal (board
-// devices or unpopulated headers).
-func detectUSBConnectors(root string) ([]usbConnector, map[string]string) {
-	base := root + "/bus/usb/devices"
-	entries, err := os.ReadDir(base)
-	if err != nil {
-		return nil, nil
-	}
-	byPort := map[int]*usbConnector{}
-	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasPrefix(name, "usb") {
-			continue
-		}
-		idx, err := strconv.Atoi(strings.TrimPrefix(name, "usb"))
-		if err != nil || idx <= 0 {
-			continue
-		}
-		hub := base + "/" + name
-		bus, ok := ReadSysfsInt(hub + "/busnum")
-		if !ok || bus <= 0 {
-			continue
-		}
-		speed, _ := strconv.ParseFloat(strings.TrimSpace(ReadAttr(hub+"/speed")), 64)
-		ss := speed >= 5000
-		portsDir := hub + "/" + strconv.Itoa(bus) + "-0:1.0"
-		ports, err := os.ReadDir(portsDir)
-		if err != nil {
-			continue
-		}
-		prefix := name + "-port"
-		for _, p := range ports {
-			pname := p.Name()
-			if !strings.HasPrefix(pname, prefix) {
-				continue
-			}
-			port, err := strconv.Atoi(strings.TrimPrefix(pname, prefix))
-			if err != nil || port <= 0 {
-				continue
-			}
-			if ReadAttr(portsDir+"/"+pname+"/connect_type") != "hotplug" {
-				continue
-			}
-			c := byPort[port]
-			if c == nil {
-				c = &usbConnector{port: port}
-				byPort[port] = c
-			}
-			if ss {
-				c.hasSS = true
-			}
-			c.paths = append(c.paths, strconv.Itoa(bus)+"-"+strconv.Itoa(port))
-		}
-	}
-	if len(byPort) == 0 {
-		return nil, nil
-	}
-	ports := make([]int, 0, len(byPort))
-	for port := range byPort {
-		ports = append(ports, port)
-	}
-	slices.Sort(ports)
-	connectors := make([]usbConnector, 0, len(ports))
-	lanes := map[string]string{}
-	n2, n3 := 0, 0
-	for _, port := range ports {
-		c := *byPort[port]
-		if c.hasSS {
-			n3++
-			c.label = "USB 3.0 #" + strconv.Itoa(n3)
-		} else {
-			n2++
-			c.label = "USB 2.0 #" + strconv.Itoa(n2)
-		}
-		for _, path := range c.paths {
-			lanes[path] = c.label
-		}
-		connectors = append(connectors, c)
-	}
-	return connectors, lanes
-}
-
 func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next map[string]diskSample) {
 	base := c.root + "/bus/usb/devices/"
 	entries, err := os.ReadDir(base)
@@ -201,34 +109,20 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 	if err != nil {
 		state = "unknown"
 	}
-	connectors, lanes := detectUSBConnectors(c.root)
-	dynamic := len(connectors) > 0
-	if dynamic {
-		out.USB2Slots = []model.USBSlot{}
-		out.USB3Slots = []model.USBSlot{}
-		for _, conn := range connectors {
-			slot := model.USBSlot{PortLabel: conn.label, State: state}
-			if conn.hasSS {
-				out.USB3Slots = append(out.USB3Slots, slot)
-			} else {
-				out.USB2Slots = append(out.USB2Slots, slot)
-			}
-		}
-	} else {
-		out.USB2Slots = make([]model.USBSlot, 2)
-		out.USB3Slots = make([]model.USBSlot, 2)
-		for i := range out.USB2Slots {
-			n := strconv.Itoa(i + 1)
-			out.USB2Slots[i] = model.USBSlot{PortLabel: "USB 2.0 #" + n, State: state}
-			out.USB3Slots[i] = model.USBSlot{PortLabel: "USB 3.0 #" + n, State: state}
-		}
+	out.USB2Slots = make([]model.USBSlot, 2)
+	out.USB3Slots = make([]model.USBSlot, 2)
+	for i := range out.USB2Slots {
+		n := strconv.Itoa(i + 1)
+		out.USB2Slots[i] = model.USBSlot{PortLabel: "USB 2.0 #" + n, State: state}
+		out.USB3Slots[i] = model.USBSlot{PortLabel: "USB 3.0 #" + n, State: state}
 	}
 	devices := make(map[string]model.USBDevice)
+	slots := make(map[string]string)
 	// Reuse descriptors only while the kernel's device number is unchanged.
 	// A storage interface may appear before its SCSI disk is ready.
 	type attached struct {
 		device  model.USBDevice
-		name    string
+		path    string
 		root    string
 		onboard bool
 	}
@@ -270,21 +164,18 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 		}
 		// A downstream hub shares one physical connector with all its children.
 		root, _, _ := strings.Cut(name, ".")
-		all = append(all, attached{d, name, root, false})
+		if label := c.slots[root]; label != "" && (name != root || strings.HasPrefix(label, "USB 3") == (d.SpeedMbps >= 5000)) {
+			slots[root] = label
+		}
+		all = append(all, attached{d, root, root, false})
 	}
-	slots := map[string]string{}
 	for _, item := range all {
 		d := item.device
 		if item.onboard {
 			out.USBDevices = append(out.USBDevices, d)
 			continue
 		}
-		if dynamic {
-			if label := lanes[item.root]; label != "" {
-				slots[item.root] = label
-				d.PortLabel = label
-			}
-		} else if slots[item.root] == "" && d.SpeedMbps > 0 {
+		if slots[item.path] == "" && d.SpeedMbps > 0 {
 			group := out.USB2Slots
 			if d.SpeedMbps >= 5000 {
 				group = out.USB3Slots
@@ -298,14 +189,12 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 					}
 				}
 				if !taken {
-					slots[item.root] = slot.PortLabel
-					d.PortLabel = slot.PortLabel
+					slots[item.path] = slot.PortLabel
 					break
 				}
 			}
-		} else if label := slots[item.root]; label != "" {
-			d.PortLabel = label
 		}
+		d.PortLabel = slots[item.path]
 		for i := range out.USB2Slots {
 			if out.USB2Slots[i].PortLabel == d.PortLabel {
 				out.USB2Slots[i].State = "connected"

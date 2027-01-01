@@ -1,7 +1,6 @@
 package hardware
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -108,73 +107,6 @@ func TestHardwareIO(t *testing.T) {
 	h = c.Sample(ioTestSite, now.Add(12*time.Second))
 	if h.DiskActiveMBs != nil || h.USB3Slots[0].State != "empty" || len(h.USBDevices) != 2 || !h.USBDevices[1].Onboard {
 		t.Fatal(h)
-	}
-}
-
-func TestHardwareIODetectsPhysicalUSBPorts(t *testing.T) {
-	root := t.TempDir()
-	write := func(path, value string) {
-		t.Helper()
-		path = filepath.Join(root, path)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(value), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("bus/usb/devices/usb1/busnum", "1")
-	write("bus/usb/devices/usb1/speed", "480")
-	write("bus/usb/devices/usb2/busnum", "2")
-	write("bus/usb/devices/usb2/speed", "5000")
-	for i := 1; i <= 6; i++ {
-		write(fmt.Sprintf("bus/usb/devices/usb1/1-0:1.0/usb1-port%d/connect_type", i), "hotplug")
-		write(fmt.Sprintf("bus/usb/devices/usb2/2-0:1.0/usb2-port%d/connect_type", i), "hotplug")
-	}
-	for _, p := range []int{7, 8, 9} {
-		write(fmt.Sprintf("bus/usb/devices/usb1/1-0:1.0/usb1-port%d/connect_type", p), "hardwired")
-	}
-	write("bus/usb/devices/usb2/2-0:1.0/usb2-port7/connect_type", "not used")
-	usb := func(path string, kv map[string]string) {
-		for k, v := range kv {
-			write("bus/usb/devices/"+path+"/"+k, v)
-		}
-	}
-	usb("2-3", map[string]string{"speed": "5000", "manufacturer": "ACME", "product": "SSD", "idVendor": "1234", "idProduct": "ab12", "devnum": "2"})
-	usb("1-5", map[string]string{"speed": "480", "manufacturer": "Logi", "product": "Receiver", "idVendor": "046d", "idProduct": "c52b", "devnum": "3"})
-	usb("1-8", map[string]string{"speed": "12", "manufacturer": "CSCTEK", "product": "USB Audio and HID", "idVendor": "0573", "idProduct": "1573", "removable": "fixed", "devnum": "4"})
-
-	c := IOCollector{root: root}
-	h := c.Sample(ioTestSite, time.Now())
-	if len(h.USB3Slots) != 6 || len(h.USB2Slots) != 0 {
-		t.Fatalf("expected 6 physical USB 3 ports, got usb3=%v usb2=%v", h.USB3Slots, h.USB2Slots)
-	}
-	connected := map[string]bool{"USB 3.0 #3": true, "USB 3.0 #5": true}
-	for i, s := range h.USB3Slots {
-		wantLabel := fmt.Sprintf("USB 3.0 #%d", i+1)
-		if s.PortLabel != wantLabel {
-			t.Fatalf("slot %d label = %q, want %q", i, s.PortLabel, wantLabel)
-		}
-		wantState := "empty"
-		if connected[s.PortLabel] {
-			wantState = "connected"
-		}
-		if s.State != wantState {
-			t.Fatalf("%s state = %q, want %q", s.PortLabel, s.State, wantState)
-		}
-	}
-	byName := map[string]model.USBDevice{}
-	for _, d := range h.USBDevices {
-		byName[d.Name] = d
-	}
-	if d := byName["ACME SSD"]; d.PortLabel != "USB 3.0 #3" || d.RootPort != "3" {
-		t.Fatalf("SS device mapped to %q port %q", d.PortLabel, d.RootPort)
-	}
-	if d := byName["Logi Receiver"]; d.PortLabel != "USB 3.0 #5" || d.RootPort != "5" {
-		t.Fatalf("HS device on USB 3 connector mapped to %q port %q", d.PortLabel, d.RootPort)
-	}
-	if d := byName["CSCTEK USB Audio and HID"]; !d.Onboard || d.PortLabel != "" {
-		t.Fatalf("onboard device must stay off front-panel slots: %+v", d)
 	}
 }
 

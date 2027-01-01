@@ -11,7 +11,7 @@ func protectedEntry(root driveFileRoot, dir, name string) bool {
 }
 
 func writableDriveDir(rootID, rel string) (driveFileRoot, string, string, string, int, string) {
-	root, base, dir, clean, status, msg := drive.WritableDriveDir(toDriveRoots(allowedDriveRoots), rootID, rel, mountedPaths())
+	root, base, dir, clean, status, msg := drive.WritableDriveDir(dynamicDriveRoots(), rootID, rel, mountedPaths())
 	return fromDriveRoot(root), base, dir, clean, status, msg
 }
 

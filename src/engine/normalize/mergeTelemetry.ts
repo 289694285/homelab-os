@@ -138,6 +138,7 @@ export function mergeLiveTelemetry(
     if (!mount && !device && !idStr) continue;
     const rawIface = typeof (d as { interface?: unknown }).interface === "string" ? String((d as { interface?: unknown }).interface).toLowerCase() : "";
     const isNvme = rawIface.includes("nvme") || (!rawIface && /\/dev\/nvme/i.test(device));
+    const isUsb = rawIface.includes("usb");
     const healthPct = finiteNum(d.healthPct);
     const powerOnHours = finiteNum(d.powerOnHours);
     const tbwTb = finiteNum(d.tbwTb);
@@ -148,8 +149,8 @@ export function mergeLiveTelemetry(
       id: idStr || `disk-${idx}`,
       name: (typeof d.name === "string" && d.name) || mount || device || idStr,
       model: (typeof d.model === "string" && d.model) || device,
-      busType: "Built-in",
-      interface: isNvme ? "M.2 NVMe" : "Internal SATA 3.0",
+      busType: isUsb ? "External" : "Built-in",
+      interface: isNvme ? "M.2 NVMe" : isUsb ? "USB" : "Internal SATA 3.0",
       mountPoint: mount,
       filesystem: (typeof d.filesystem === "string" && d.filesystem) || "ext4",
       role: (typeof d.role === "string" && d.role) || device,
@@ -161,7 +162,7 @@ export function mergeLiveTelemetry(
       tbwTb: tbwTb != null && tbwTb >= 0 ? tbwTb : undefined,
       readMBs: finiteNum(d.readMBs),
       writeMBs: finiteNum(d.writeMBs),
-      state: d.state === "standby" ? "standby" : d.state === "unknown" ? "unknown" : "active",
+      state: d.state === "standby" ? "standby" : d.state === "unmounted" ? "unmounted" : d.state === "unknown" ? "unknown" : "active",
     });
   }
   const nextStorage = reuseArrayIfEqual(base.storage, nextStorageRaw, (d) => d.id);

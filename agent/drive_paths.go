@@ -1,10 +1,13 @@
 package main
 
 import (
+	"os"
+	"strings"
 	"sync"
 
 	"homelab-agent/internal/config"
 	"homelab-agent/internal/drive"
+	hw "homelab-agent/internal/hardware"
 )
 
 type driveFileRoot struct {
@@ -81,8 +84,48 @@ func driveRootsFromSite(site *config.SiteConfig) []driveFileRoot {
 	return fromDriveRoots(drive.RootsFromSite(site))
 }
 
+// dynamicDriveRoots returns the configured file roots plus any mounted USB
+// partitions, so a hot-plugged drive is browsable without config changes.
+func dynamicDriveRoots() []drive.Root {
+	return append(toDriveRoots(allowedDriveRoots), usbDriveRoots()...)
+}
+
+// usbDriveRoots discovers mounted partitions of USB-attached disks.
+func usbDriveRoots() []drive.Root {
+	b, err := os.ReadFile("/proc/mounts")
+	if err != nil {
+		return nil
+	}
+	rep := strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, "\\")
+	var out []drive.Root
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 {
+			continue
+		}
+		dev := rep.Replace(f[0])
+		if !strings.HasPrefix(dev, "/dev/sd") {
+			continue
+		}
+		base := strings.TrimPrefix(dev, "/dev/")
+		digits := strings.TrimRight(base, "0123456789")
+		if digits == "" || digits == base || hw.DetectDiskTransport(digits) != "USB" {
+			continue
+		}
+		out = append(out, drive.Root{
+			ID:           "usb-" + base,
+			Label:        "USB",
+			Subtitle:     base,
+			MountPoint:   rep.Replace(f[1]),
+			Filesystem:   f[2],
+			RequireMount: true,
+		})
+	}
+	return out
+}
+
 func buildDriveFileRoots() []driveFileRoot {
-	return fromDriveRoots(drive.BuildFileRoots(toDriveRoots(allowedDriveRoots)))
+	return fromDriveRoots(drive.BuildFileRoots(dynamicDriveRoots()))
 }
 
 func isSubpath(base, target string) bool {
@@ -90,7 +133,7 @@ func isSubpath(base, target string) bool {
 }
 
 func resolveSafeDrivePath(rootID, rawRel string) (driveFileRoot, string, string, string, int, string) {
-	root, base, target, clean, status, msg := drive.ResolveSafeDrivePath(toDriveRoots(allowedDriveRoots), rootID, rawRel)
+	root, base, target, clean, status, msg := drive.ResolveSafeDrivePath(dynamicDriveRoots(), rootID, rawRel)
 	return fromDriveRoot(root), base, target, clean, status, msg
 }
 

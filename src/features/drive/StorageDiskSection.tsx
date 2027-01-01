@@ -16,7 +16,7 @@ import {
   type WakeReport,
 } from "../../components/tools/toolsApi";
 
-export type DiskRoot = "nvme" | "sata";
+export type DiskRoot = "nvme" | "sata" | (string & {});
 
 export const ROOTS = [
   { id: "nvme", label: "NVMe" },

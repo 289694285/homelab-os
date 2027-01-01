@@ -1,6 +1,6 @@
 import { tr } from "../../i18n/index.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { NetworkSnapshot, StorageDrive } from "../../types/network";
+import type { DriveRootKey, NetworkSnapshot, StorageDrive } from "../../types/network";
 import { useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { fmtGb, isValidNum } from "../../lib/format";
 import { IconSearch as Search } from "../../components/v5/KubaiIcons";
@@ -35,8 +35,8 @@ function DriveFilesRootSwitcher({
   onSelectFileRoot,
 }: {
   snap?: NetworkSnapshot;
-  fileRoot: "nvme" | "sata";
-  onSelectFileRoot: (root: "nvme" | "sata") => void;
+  fileRoot: DriveRootKey;
+  onSelectFileRoot: (root: DriveRootKey) => void;
 }) {
   const dataDrives = useDataDrives(snap);
   return (
@@ -55,9 +55,9 @@ function DriveUsageTelemetrySection({
   onOpenDriveFiles,
 }: {
   snap?: NetworkSnapshot;
-  usageRoot: "nvme" | "sata";
+  usageRoot: DriveRootKey;
   hdIdle: HdIdleSummary | null;
-  onSelectUsageRoot: (root: "nvme" | "sata") => void;
+  onSelectUsageRoot: (root: DriveRootKey) => void;
   onOpenDriveFiles: (d: StorageDrive) => void;
 }) {
   const dataDrives = useDataDrives(snap);
@@ -180,8 +180,8 @@ export interface DriveV5Props {
 export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
   const dataDrives = useDataDrives(snap);
   const firstRoot = dataDrives.length > 0 ? getDriveRootKey(dataDrives[0]) : "nvme";
-  const [usageRoot, setUsageRoot] = useState<"nvme" | "sata">(firstRoot);
-  const [fileRoot, setFileRoot] = useState<"nvme" | "sata">(firstRoot);
+  const [usageRoot, setUsageRoot] = useState<DriveRootKey>(firstRoot);
+  const [fileRoot, setFileRoot] = useState<DriveRootKey>(firstRoot);
   useEffect(() => {
     if (dataDrives.length === 0) return;
     if (!dataDrives.some((d) => getDriveRootKey(d) === usageRoot)) setUsageRoot(firstRoot);
@@ -202,7 +202,7 @@ export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
   }, []);
 
   const syncFileRoot = useCallback((root: string) => {
-    if (root === "nvme" || root === "sata") setFileRoot(root);
+    if (root === "nvme" || root === "sata" || root.startsWith("usb")) setFileRoot(root);
   }, []);
 
   const openDriveFiles = useCallback((d: StorageDrive) => {
@@ -288,7 +288,7 @@ export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <span className="text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">{tr("目录空间分析")}</span>
                       <span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
-                        {(dataDrives.find((d) => getDriveRootKey(d) === usageRoot)?.interface || "").toLowerCase().includes("nvme") ? "NVMe M.2" : "mSATA"}
+                        {(dataDrives.find((d) => getDriveRootKey(d) === usageRoot)?.interface || "").toLowerCase().includes("nvme") ? "NVMe M.2" : (dataDrives.find((d) => getDriveRootKey(d) === usageRoot)?.interface || "").toLowerCase().includes("usb") ? tr("USB drive") : "mSATA"}
                       </span>
                     </div>
                   }

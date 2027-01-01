@@ -473,7 +473,7 @@ export interface StorageDrive {
   name: string;
   model: string;
   busType: "Built-in" | "External";
-  interface: "M.2 NVMe" | "mSATA" | "Internal SATA 3.0" | "USB 3.0 (nofail)";
+  interface: "M.2 NVMe" | "mSATA" | "Internal SATA 3.0" | "USB";
   mountPoint: string;
   filesystem: string;
   role: string;
@@ -485,8 +485,10 @@ export interface StorageDrive {
   tbwTb?: number;
   readMBs?: number;
   writeMBs?: number;
-  state: "active" | "standby" | "syncing" | "unknown";
+  state: "active" | "standby" | "syncing" | "unknown" | "unmounted";
 }
+
+export type DriveRootKey = "nvme" | "sata" | (string & {});
 
 export interface RawSyncRun {
   id: string;

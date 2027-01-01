@@ -186,8 +186,8 @@ func stringOrDefault(v, fallback string) string {
 
 type diskTargetSpec struct {
 	id, name, model, iface, mount, dev, fs, role string
-	tempC                                         float64
-	state                                         string
+	tempC                                        float64
+	state                                        string
 }
 
 // detectDiskTransport reports the bus the block device is actually attached to,
@@ -219,6 +219,68 @@ func detectDiskTransport(base string) string {
 		return "SATA"
 	}
 	return ""
+}
+
+// DetectDiskTransport reports the bus a block device is attached to ("USB", "SATA", "NVMe", "eMMC").
+func DetectDiskTransport(base string) string { return detectDiskTransport(base) }
+
+// usbStorageDisks lists hot-plug USB block devices that are not part of the
+// configured storage mounts, so a plugged-in drive still shows up.
+func usbStorageDisks(exclude map[string]bool) []string {
+	entries, err := os.ReadDir("/sys/block")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		base := e.Name()
+		if exclude[base] || detectDiskTransport(base) != "USB" {
+			continue
+		}
+		out = append(out, base)
+	}
+	return out
+}
+
+func isAllDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+
+// findMountedPartition returns the first mounted partition (or whole disk)
+// of base together with its device name, mount point and filesystem.
+func findMountedPartition(base string) (string, string, string) {
+	b, err := os.ReadFile("/proc/mounts")
+	if err != nil {
+		return "", "", ""
+	}
+	prefix := "/dev/" + base
+	rep := strings.NewReplacer(`\040`, " ", `\011`, "\t")
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 {
+			continue
+		}
+		dev := rep.Replace(f[0])
+		if dev != prefix && (!strings.HasPrefix(dev, prefix) || !isAllDigits(strings.TrimPrefix(dev, prefix))) {
+			continue
+		}
+		return dev, rep.Replace(f[1]), f[2]
+	}
+	return "", "", ""
+}
+
+// blockTotalGB reports raw capacity of a block device from sysfs.
+func blockTotalGB(base string) float64 {
+	n, err := strconv.ParseUint(strings.TrimSpace(ReadTrim(filepath.Join("/sys/block", base, "size"))), 10, 64)
+	if err != nil || n == 0 {
+		return 0
+	}
+	return sysx.Round1(float64(n) * 512 / (1024 * 1024 * 1024))
 }
 
 func buildDiskTargets(site *config.SiteConfig, nvmeTemp, sataTemp float64, sataState string) []diskTargetSpec {
@@ -334,6 +396,40 @@ func ReadDisks(site *config.SiteConfig, sataState string, sataLastIO time.Time, 
 			ReadMBs:    readMBs,
 			WriteMBs:   writeMBs,
 			State:      t.state,
+		})
+	}
+	// Hot-plug USB storage shows up even without a configured mount.
+	configured := map[string]bool{
+		priBase: true,
+		config.BlockBaseName(site.SecondaryBlockDevice()): true,
+		config.BlockBaseName(site.OverlayBlockDevice()):   true,
+	}
+	for _, base := range usbStorageDisks(configured) {
+		partDev, mount, fs := findMountedPartition(base)
+		totalGB, usedGB := 0.0, 0.0
+		state := "unmounted"
+		if mount != "" {
+			state = "active"
+			var st syscall.Statfs_t
+			if err := syscall.Statfs(mount, &st); err == nil && st.Blocks > 0 {
+				totalGB = sysx.Round1(float64(st.Blocks) * float64(st.Bsize) / (1024 * 1024 * 1024))
+				usedGB = sysx.Round1((float64(st.Blocks) - float64(st.Bfree)) * float64(st.Bsize) / (1024 * 1024 * 1024))
+			}
+		} else {
+			totalGB = blockTotalGB(base)
+			if totalGB <= 0 {
+				continue
+			}
+		}
+		name := readBlockModel(base, "USB Storage")
+		id := "usb-" + base
+		if partDev != "" {
+			id = "usb-" + strings.TrimPrefix(partDev, "/dev/")
+		}
+		disks = append(disks, model.DiskTelemetry{
+			ID: id, Name: name, Model: name, Interface: "USB",
+			Mount: mount, Device: "/dev/" + base, Filesystem: fs, Role: "usb",
+			TotalGB: totalGB, UsedGB: usedGB, State: state,
 		})
 	}
 	return disks

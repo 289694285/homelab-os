@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/index.ts";
-import type { StorageDrive } from "../../types/network";
+import type { DriveRootKey, StorageDrive } from "../../types/network";
 import { fmtBytes, fmtDiskRate, fmtGb, isValidNum } from "../../lib/format";
 export { fmtDiskRate };
 import { IconFolderOpen as FolderOpen } from "../../components/v5/KubaiIcons";
@@ -17,10 +17,11 @@ export function isSystemOverlayDrive(d: StorageDrive): boolean {
   return hay.includes("overlay") || hay.includes("系统") || d.mountPoint === "/" || d.mountPoint === "/overlay";
 }
 
-export function getDriveRootKey(d: StorageDrive): "nvme" | "sata" {
+export function getDriveRootKey(d: StorageDrive): DriveRootKey {
   // The configured root key is independent of the physical interface: the
   // primary/system volume is registered as "nvme" even on SATA/mSATA boards.
   const id = d.id.toLowerCase();
+  if (d.interface === "USB" || id.startsWith("usb")) return d.id;
   if (id.startsWith("nvme") || d.mountPoint === "/overlay" || d.mountPoint === "/") return "nvme";
   const isSata = d.interface.toLowerCase().includes("sata") || d.mountPoint.includes("sata");
   return isSata ? "sata" : "nvme";
@@ -279,8 +280,8 @@ export function MobileDriveSelector({
   onDoubleOpen,
 }: {
   drives: StorageDrive[];
-  activeRoot: "nvme" | "sata";
-  onSelect: (root: "nvme" | "sata") => void;
+  activeRoot: DriveRootKey;
+  onSelect: (root: DriveRootKey) => void;
   onDoubleOpen?: (d: StorageDrive) => void;
 }) {
   return (
@@ -291,6 +292,7 @@ export function MobileDriveSelector({
         const rootKey = getDriveRootKey(d);
         const isSelected = activeRoot === rootKey;
         const isNvme = d.interface.toLowerCase().includes("nvme");
+        const isUsb = d.interface.toLowerCase().includes("usb");
         const isSsd = /ssd|solid state|flash|emmc/i.test(`${d.model || ""} ${d.name || ""} ${d.interface || ""}`);
         const shortUsed = fmtGb(d.usedGb);
         const shortTotal = fmtGb(d.totalGb);
@@ -342,7 +344,7 @@ export function MobileDriveSelector({
 
             <div className="min-w-0">
               <div className={`truncate text-[length:var(--u5-fs-base)] font-semibold leading-tight ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                {isNvme ? "NVMe M.2" : "mSATA"}
+                {isNvme ? "NVMe M.2" : isUsb ? tr("USB drive") : "mSATA"}
               </div>
               <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]" title={d.model || d.mountPoint || d.interface}>
                 {shortModel}
@@ -390,10 +392,10 @@ export function DesktopDriveBayGrid({
   onOpenDriveFiles,
 }: {
   drives: StorageDrive[];
-  usageRoot: "nvme" | "sata";
+  usageRoot: DriveRootKey;
   diskIoHistory: Record<string, { r: Array<number | undefined>; w: Array<number | undefined> }>;
   hdIdle: HdIdleSummary | null;
-  onSelectUsageRoot: (root: "nvme" | "sata") => void;
+  onSelectUsageRoot: (root: DriveRootKey) => void;
   onOpenDriveFiles: (d: StorageDrive) => void;
 }) {
   return (
@@ -405,8 +407,9 @@ export function DesktopDriveBayGrid({
         const rootKey = getDriveRootKey(d);
         const isActiveUsage = usageRoot === rootKey;
         const isNvme = d.interface.toLowerCase().includes("nvme");
+        const isUsb = d.interface.toLowerCase().includes("usb");
         const isSsd = /ssd|solid state|flash|emmc/i.test(`${d.model || ""} ${d.name || ""} ${d.interface || ""}`);
-        const slotLabel = isNvme ? tr("NVMe M.2") : tr("mSATA");
+        const slotLabel = isNvme ? tr("NVMe M.2") : isUsb ? tr("USB drive") : tr("mSATA");
         return (
           <div
             key={d.id}
@@ -498,7 +501,7 @@ export function DesktopDriveBayGrid({
                     {tr("空闲停转 {0}", isValidNum(hdIdle?.idleMinutes) && hdIdle.idleMinutes > 0 ? tr("{0} 分钟", hdIdle.idleMinutes) : tr("未配置"))}
                   </span>
                 ) : (
-                  <span className="truncate">{d.mountPoint || d.interface}</span>
+                  <span className="truncate">{d.mountPoint || (d.state === "unmounted" ? tr("未挂载") : d.interface)}</span>
                 )}
               </div>
               <button
@@ -526,8 +529,8 @@ export function DesktopDriveSlimSwitcher({
   onSelectFileRoot,
 }: {
   drives: StorageDrive[];
-  fileRoot: "nvme" | "sata";
-  onSelectFileRoot: (root: "nvme" | "sata") => void;
+  fileRoot: DriveRootKey;
+  onSelectFileRoot: (root: DriveRootKey) => void;
 }) {
   return (
     <div className="hidden grid-cols-2 gap-3 md:grid">
@@ -537,6 +540,7 @@ export function DesktopDriveSlimSwitcher({
         const rootKey = getDriveRootKey(d);
         const isSelected = fileRoot === rootKey;
         const isNvme = d.interface.toLowerCase().includes("nvme");
+        const isUsb = d.interface.toLowerCase().includes("usb");
         const isSsd = /ssd|solid state|flash|emmc/i.test(`${d.model || ""} ${d.name || ""} ${d.interface || ""}`);
         return (
           <button
@@ -569,7 +573,7 @@ export function DesktopDriveSlimSwitcher({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                    {isNvme ? tr("NVMe M.2") : tr("mSATA")}
+                    {isNvme ? tr("NVMe M.2") : isUsb ? tr("USB drive") : tr("mSATA")}
                   </span>
                   <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
                   <span

@@ -690,6 +690,8 @@ export const SERVER_EN: Record<string, string> = {
   "共享路径格式无效": "Invalid share path",
   "共享路径不允许包含上级目录跳转": "Share paths cannot contain parent folder jumps",
   "未配置可用存储卷，请在 site.json 中配置 storageMounts 或 driveRoots": "No storage volume configured. Set storageMounts or driveRoots in site.json.",
+  "未挂载": "Not mounted",
+  "USB drive": "USB drive",
   "共享路径仅限已配置的主存储卷子目录或数据存储卷": "Shares must be on a data volume or in a subfolder of the main volume",
   "该路径属于系统服务目录，禁止作为共享目录": "This path belongs to a system service and cannot be shared",
   "共享路径符号链接越界": "The share path is a symlink that points outside",

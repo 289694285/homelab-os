@@ -73,6 +73,7 @@ GITHUB_TOKEN=ghp_xxx python release/upload_release.py \
 
 | 版本 | 主要变更 |
 | --- | --- |
+| 1.0-r32 | 物理盘位自动识别 USB 存储：插入即显示型号/容量，挂载后显示用量并自动扩展空间分析与文件浏览根目录 |
 | 1.0-r31 | 前面板 USB 槽位恢复为原来的 2+2（USB 2.0 #1/#2、USB 3.0 #1/#2，按协商速率归类）；不再枚举根端口 6 口；板载 USB 保持不显示 |
 | 1.0-r30 | 前面板 USB 自动识别物理口：从 xHCI 根集线器 hotplug 端口合并 USB2/USB3 双通道，本机显示 6 个 USB 3.0 口并按真实端口映射设备；板载 USB（removable=fixed）不再在界面显示 |
 | 1.0-r29 | 板载 USB 器件（`removable=fixed`）单独显示为「板载 USB」并附控制器端口号，不再占用前面板 USB 槽位；外接 USB 设备显示真实 root 端口；Console 文案改为「内核控制台已启用 / 未启用」 |

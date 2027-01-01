@@ -690,6 +690,8 @@ export const SERVER_VI: Record<string, string> = {
   "共享路径格式无效": "Đường dẫn chia sẻ không hợp lệ",
   "共享路径不允许包含上级目录跳转": "Đường dẫn chia sẻ không được chứa bước nhảy lên thư mục cha",
   "未配置可用存储卷，请在 site.json 中配置 storageMounts 或 driveRoots": "Chưa cấu hình volume lưu trữ. Hãy đặt storageMounts hoặc driveRoots trong site.json.",
+  "未挂载": "Chưa gắn kết",
+  "USB drive": "Ổ USB",
   "共享路径仅限已配置的主存储卷子目录或数据存储卷": "Chia sẻ phải nằm trên volume dữ liệu hoặc trong thư mục con của volume chính",
   "该路径属于系统服务目录，禁止作为共享目录": "Đường dẫn này thuộc dịch vụ hệ thống và không thể chia sẻ",
   "共享路径符号链接越界": "Đường dẫn chia sẻ là symlink trỏ ra ngoài",

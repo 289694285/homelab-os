@@ -97,14 +97,8 @@
 @supports (color: color-mix(in lab, red, red)) {
   .control-action[data-net="ok"]:hover:not(:disabled) { background: color-mix(in srgb, var(--u5-ok) 18%, transparent); }
 }
-.control-action[data-net="paused"] { background: var(--u5-bad-soft); color: var(--u5-bad); border: 1px solid var(--u5-bad); }
-@supports (color: color-mix(in lab, red, red)) {
-  .control-action[data-net="paused"] { border: 1px solid color-mix(in srgb, var(--u5-bad) 32%, transparent); }
-}
-.control-action[data-net="paused"]:hover:not(:disabled) { background: var(--u5-bad); }
-@supports (color: color-mix(in lab, red, red)) {
-  .control-action[data-net="paused"]:hover:not(:disabled) { background: color-mix(in srgb, var(--u5-bad) 18%, transparent); }
-}
+.control-action[data-net="paused"] { background: var(--u5-bad); color: #ffffff; border: 1px solid var(--u5-bad); }
+.control-action[data-net="paused"]:hover:not(:disabled) { background: var(--u5-bad-hover); }
 
 .control-diag { padding: 16px; }
 .control-diag--embedded { margin-top: 0; border-top: none; padding: 0; }

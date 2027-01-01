@@ -119,7 +119,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                       if (paused) void run(() => releaseDevice(d.mac));
                       else void action.request({ action: "pause", mac: d.mac, duration: "forever" }, tr("暂停 {0} 上网", d.name));
                     }}>
-                    {paused ? tr("禁止联网") : tr("正常有网")}
+                    {tr("禁止联网")}
                   </Button>
                   <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "danger"}
                     disabled={Boolean(d.online)} title={d.online ? tr("设备在线，无法删除") : undefined}

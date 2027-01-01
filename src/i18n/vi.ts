@@ -1600,6 +1600,8 @@ export const VI: Record<string, string> = {
   "仅预览前 256 KB": "Chỉ xem trước 256 KB đầu",
   // features/drive/DriveShared.tsx
   "未检测到可浏览的存储卷，请确认硬盘已挂载": "Không tìm thấy volume duyệt được, hãy kiểm tra đĩa đã mount chưa",
+  "未挂载": "Chưa mount",
+  "该存储卷未挂载，无法读取文件": "Volume này chưa được mount nên không thể đọc tệp.",
   "正在读取挂载卷列表…": "Đang đọc danh sách volume đã mount…",
   "可用 {0}": "Còn trống {0}",
   // features/drive/DriveToolbar.tsx

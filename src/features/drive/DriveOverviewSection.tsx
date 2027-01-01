@@ -389,6 +389,7 @@ export function MobileDriveSelector({
               </div>
               <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]" title={d.model || d.mountPoint || d.interface}>
                 {shortModel}
+                {d.state === "unmounted" ? ` · ${tr("未挂载")}` : ""}
               </div>
             </div>
 
@@ -636,6 +637,7 @@ export function DesktopDriveSlimSwitcher({
                 <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
                   {d.mountPoint || d.model}
                   {d.filesystem ? ` · ${d.filesystem.toUpperCase()}` : ""}
+                  {d.state === "unmounted" ? ` · ${tr("未挂载")}` : ""}
                 </div>
               </div>
             </div>

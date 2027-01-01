@@ -184,8 +184,20 @@ export function DriveV5({ snap, section, onSelectSection }: DriveV5Props) {
   const [fileRoot, setFileRoot] = useState<DriveRootKey>(firstRoot);
   useEffect(() => {
     if (dataDrives.length === 0) return;
-    if (!dataDrives.some((d) => getDriveRootKey(d) === usageRoot)) setUsageRoot(firstRoot);
-    if (!dataDrives.some((d) => getDriveRootKey(d) === fileRoot)) setFileRoot(firstRoot);
+    const followUsbMount = (root: DriveRootKey): DriveRootKey | null => {
+      if (!root.startsWith("usb-")) return null;
+      const hit = dataDrives.find((d) => {
+        const key = getDriveRootKey(d);
+        return key.startsWith(root) && /^\d+$/.test(key.slice(root.length));
+      });
+      return hit ? getDriveRootKey(hit) : null;
+    };
+    if (!dataDrives.some((d) => getDriveRootKey(d) === usageRoot)) {
+      setUsageRoot(followUsbMount(usageRoot) ?? firstRoot);
+    }
+    if (!dataDrives.some((d) => getDriveRootKey(d) === fileRoot)) {
+      setFileRoot(followUsbMount(fileRoot) ?? firstRoot);
+    }
   }, [dataDrives, usageRoot, fileRoot, firstRoot]);
   const [hdIdle, setHdIdle] = useState<HdIdleSummary | null>(null);
 

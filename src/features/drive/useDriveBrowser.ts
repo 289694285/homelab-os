@@ -566,6 +566,10 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
   const actionIdRef = useRef(0);
   const listAbortRef = useRef<AbortController | null>(null);
   const prevInitialRootRef = useRef(initialRoot);
+  const rootsRef = useRef(nav.roots);
+  const rootsLoadedRef = useRef(nav.rootsLoaded);
+  rootsRef.current = nav.roots;
+  rootsLoadedRef.current = nav.rootsLoaded;
   const activeRootRef = useRef(nav.activeRoot);
   activeRootRef.current = nav.activeRoot;
   const currentPathRef = useRef(nav.currentPath);
@@ -717,10 +721,14 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
     const ctl = new AbortController();
     fetchDriveFileRoots(ctl.signal).then((list) => {
       if (ctl.signal.aborted) return;
+      rootsRef.current = list;
+      rootsLoadedRef.current = true;
       setNav((n) => {
         // A remembered or interface-derived root may not match a configured
         // root id (e.g. "sata" on a board whose only root is keyed "nvme").
-        if (list.length > 0 && !list.some((r) => r.id === n.activeRoot)) {
+        // Keep an explicit USB key (usb-*) so an unmounted USB disk shows a
+        // clear "not mounted" state instead of silently switching away.
+        if (list.length > 0 && !list.some((r) => r.id === n.activeRoot) && !n.activeRoot.startsWith("usb-")) {
           const fallback = list[0].id;
           activeRootRef.current = fallback;
           currentPathRef.current = "/";
@@ -734,6 +742,46 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
   }, []);
 
   const loadDir = useCallback(async (rootId: string, path: string, hidden: boolean, silent = false) => {
+    if (rootsLoadedRef.current && !rootsRef.current.some((r) => r.id === rootId)) {
+      // The volume may have been mounted since the last roots fetch (e.g. a
+      // USB disk). Refresh the roots once before reporting it as not mounted.
+      const fresh = await fetchDriveFileRoots();
+      rootsRef.current = fresh;
+      setNav((n) => ({ ...n, roots: fresh, rootsLoaded: true }));
+      if (activeRootRef.current !== rootId) return;
+      if (!fresh.some((r) => r.id === rootId)) {
+        // A disk-level USB key ("usb-sdb") becomes a partition key ("usb-sdb1")
+        // once the disk is mounted: follow it to the mounted partition root.
+        const mounted =
+          rootId.startsWith("usb-")
+            ? fresh.find((r) => r.id.startsWith(rootId) && /^\d+$/.test(r.id.slice(rootId.length)))
+            : undefined;
+        if (mounted) {
+          activeRootRef.current = mounted.id;
+          currentPathRef.current = "/";
+          onRootRestored?.(mounted.id);
+          setNav((n) => ({ ...n, roots: fresh, rootsLoaded: true, activeRoot: mounted.id, currentPath: "/" }));
+          return;
+        }
+        reqSeqRef.current += 1;
+        listAbortRef.current?.abort();
+        const msg =
+          fresh.length === 0
+            ? tr("未检测到可浏览的存储卷，请确认硬盘已挂载")
+            : tr("该存储卷未挂载，无法读取文件");
+        setNav((n) => ({
+          ...n,
+          loading: false,
+          refreshing: false,
+          readOnly: true,
+          entries: [],
+          hiddenCount: 0,
+          error: msg,
+        }));
+        setSel({ selectedNames: [], focusedName: null, contextMenu: null });
+        return;
+      }
+    }
     listAbortRef.current?.abort();
     const ctl = new AbortController();
     listAbortRef.current = ctl;
@@ -800,9 +848,10 @@ export function useDriveBrowser(initialRoot: string, onRootRestored?: (root: str
   }, [nav.activeRoot, nav.currentPath]);
 
   useEffect(() => {
+    if (!nav.rootsLoaded) return;
     void loadDir(nav.activeRoot, nav.currentPath, nav.showHidden);
     return () => listAbortRef.current?.abort();
-  }, [nav.activeRoot, nav.currentPath, nav.showHidden, loadDir]);
+  }, [nav.activeRoot, nav.currentPath, nav.showHidden, nav.rootsLoaded, loadDir]);
 
   useEffect(() => {
     if (!ui.banner || ui.banner.tone === "err") return;

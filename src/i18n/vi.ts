@@ -2562,4 +2562,6 @@ export const VI: Record<string, string> = {
   "自动识别": "Tự nhận diện",
   "保存图标失败": "Không lưu được biểu tượng",
   "设备在线，无法删除": "Thiết bị đang trực tuyến nên không thể xóa.",
+  "删除设备": "Xóa thiết bị",
+  "确认删除设备": "Xác nhận xóa thiết bị",
 };

@@ -2671,4 +2671,6 @@ export const EN: Record<string, string> = {
   "自动识别": "Auto-detect",
   "保存图标失败": "Could not save the icon",
   "设备在线，无法删除": "This device is online and cannot be deleted.",
+  "删除设备": "Delete device",
+  "确认删除设备": "Confirm delete device",
 };

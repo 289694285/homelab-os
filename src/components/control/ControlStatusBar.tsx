@@ -111,11 +111,6 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                 </button>
                 <div className="control-actions">
                   <Button className="control-action" variant="secondary" onClick={() => void run(() => trustDevice(d.mac))}>{tr("信任")}</Button>
-                  <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "danger"}
-                    disabled={Boolean(d.online)} title={d.online ? tr("设备在线，无法删除") : undefined}
-                    onClick={() => forget(d.mac)}>
-                    {deleting === d.mac ? tr("确认删除") : tr("删除")}
-                  </Button>
                   <Button className="control-action" onClick={() => openDevice(d.mac)}>{tr("高级管控")}</Button>
                   <Button className="control-action" data-net={paused ? "paused" : "ok"} variant="secondary" aria-pressed={paused}
                     disabled={action.busy || (!paused && !writable)}
@@ -125,6 +120,11 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                       else void action.request({ action: "pause", mac: d.mac, duration: "forever" }, tr("暂停 {0} 上网", d.name));
                     }}>
                     {paused ? tr("不能上网") : tr("正常有网")}
+                  </Button>
+                  <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "danger"}
+                    disabled={Boolean(d.online)} title={d.online ? tr("设备在线，无法删除") : undefined}
+                    onClick={() => forget(d.mac)}>
+                    {deleting === d.mac ? tr("确认删除设备") : tr("删除设备")}
                   </Button>
                 </div>
               </div>

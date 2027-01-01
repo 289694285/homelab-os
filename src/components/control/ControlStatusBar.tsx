@@ -110,7 +110,7 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
                 </button>
                 <div className="control-actions">
                   <Button className="control-action" variant="secondary" onClick={() => void run(() => trustDevice(d.mac))}>{tr("信任")}</Button>
-                  <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "ghost"} onClick={() => forget(d.mac)}>
+                  <Button className="control-action" variant={deleting === d.mac ? "danger-solid" : "danger"} onClick={() => forget(d.mac)}>
                     {deleting === d.mac ? tr("确认删除") : tr("删除")}
                   </Button>
                   <Button className="control-action" onClick={() => openDevice(d.mac)}>{tr("高级管控")}</Button>

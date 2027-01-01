@@ -422,6 +422,9 @@ func ReadDisks(site *config.SiteConfig, sataState string, sataLastIO time.Time, 
 			}
 		}
 		name := readBlockModel(base, "USB Storage")
+		if vendor := strings.TrimSpace(ReadTrim(filepath.Join("/sys/block", base, "device/vendor"))); vendor != "" && !strings.EqualFold(vendor, name) {
+			name = vendor + " " + name
+		}
 		id := "usb-" + base
 		if partDev != "" {
 			id = "usb-" + strings.TrimPrefix(partDev, "/dev/")

@@ -572,8 +572,8 @@ export function DesktopDriveSlimSwitcher({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
-                    {isNvme ? tr("NVMe M.2") : isUsb ? tr("USB drive") : tr("mSATA")}
+                  <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`} title={isUsb ? d.model || d.name : undefined}>
+                    {isNvme ? tr("NVMe M.2") : isUsb ? d.model || d.name || tr("USB drive") : tr("mSATA")}
                   </span>
                   <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
                   <span
@@ -586,6 +586,7 @@ export function DesktopDriveSlimSwitcher({
                 </div>
                 <div className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
                   {d.mountPoint || d.model}
+                  {d.filesystem ? ` · ${d.filesystem.toUpperCase()}` : ""}
                 </div>
               </div>
             </div>

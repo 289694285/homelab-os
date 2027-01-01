@@ -310,8 +310,8 @@ interface USBSlot {
   state: "connected" | "empty" | "unknown";
 }
 export interface HardwareIOTelemetry {
-  usb2Slots: [USBSlot, USBSlot];
-  usb3Slots: [USBSlot, USBSlot];
+  usb2Slots: USBSlot[];
+  usb3Slots: USBSlot[];
   usbDevices: HardwareUSBDevice[];
   hdmi: "connected" | "disconnected" | "unknown";
   dp: "connected" | "disconnected" | "unknown";

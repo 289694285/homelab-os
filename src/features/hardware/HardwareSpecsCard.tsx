@@ -82,7 +82,6 @@ export function HardwareSpecsCard({
   const usbByPort = new Map(usbDevices.filter((u) => u.portLabel).map((u) => [u.portLabel ?? "", u]));
   const usbDetail = (u: { name: string; rootPort?: string }) =>
     u.rootPort ? `${u.name} · ${tr("端口 {0}", u.rootPort)}` : u.name;
-  const onboardUsb = usbDevices.filter((u) => u.onboard);
   const frontIoItems = [
     ...(io?.usb3Slots ?? []).map((s) => {
       const dev = usbByPort.get(s.portLabel);
@@ -107,11 +106,6 @@ export function HardwareSpecsCard({
       active: Boolean(io?.consoleActive),
       detail: io?.consoleActive ? tr("内核控制台已启用") : tr("内核控制台未启用"),
     },
-    ...onboardUsb.map((u) => ({
-      label: tr("板载 USB"),
-      active: false,
-      detail: usbDetail(u),
-    })),
   ];
 
   return (

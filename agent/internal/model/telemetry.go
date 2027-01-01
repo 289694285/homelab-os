@@ -51,8 +51,8 @@ type USBSlot struct {
 }
 
 type HardwareIOTelemetry struct {
-	USB2Slots     [2]USBSlot        `json:"usb2Slots"`
-	USB3Slots     [2]USBSlot        `json:"usb3Slots"`
+	USB2Slots     []USBSlot         `json:"usb2Slots"`
+	USB3Slots     []USBSlot         `json:"usb3Slots"`
 	USBDevices    []USBDevice       `json:"usbDevices"`
 	HDMI          string            `json:"hdmi"`
 	DP            string            `json:"dp"`

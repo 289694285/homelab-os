@@ -343,8 +343,31 @@ func (h controlRoutes) handleControlTrust(w http.ResponseWriter, _ *http.Request
 	h.writeControlResult(w, op, nil)
 }
 
-func (h controlRoutes) handleControlForget(w http.ResponseWriter, _ *http.Request, q ctlRequest, op ctlOperator) {
-	if err := h.deps.Control().devices.Forget(q.MAC); err != nil {
+func (h controlRoutes) handleControlForget(w http.ResponseWriter, r *http.Request, q ctlRequest, op ctlOperator) {
+	ctl := h.deps.Control()
+	mac := upperMAC(q.MAC)
+	if mac == "" {
+		writeControlDeviceBookErr(w, "forget", errors.New("无效参数"))
+		return
+	}
+	// Deleting a device also lifts any restriction on it, otherwise the row
+	// would simply move from the new-device list into the restricted list.
+	restricted := false
+	for _, d := range ctl.Status(op).Devices {
+		if strings.EqualFold(d.MAC, mac) {
+			restricted = true
+			break
+		}
+	}
+	if restricted {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+		defer cancel()
+		if err := ctl.Release(ctx, op, mac); err != nil {
+			ctlFail(w, err)
+			return
+		}
+	}
+	if err := ctl.devices.Forget(mac); err != nil {
 		writeControlDeviceBookErr(w, "forget", err)
 		return
 	}

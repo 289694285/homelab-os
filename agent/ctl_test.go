@@ -178,6 +178,28 @@ func ctlCall(t *testing.T, h http.Handler, from, path, body string) (int, string
 	return rr.Code, rr.Body.String()
 }
 
+func TestForgetReleasesRestrictionAndClearsNotice(t *testing.T) {
+	installTestSite(t)
+	a, c, _ := testControl(t, true)
+	mux := http.NewServeMux()
+	(controlRoutes{deps: agentPolicyDeps{a}}).register(mux)
+	lan := "192.0.2.50"
+	pause := `{"action":"pause","mac":"` + tKid + `","duration":"forever"}`
+	_, out := ctlCall(t, mux, lan, "/api/v1/control/prepare", pause)
+	tk := out[strings.Index(out, `"ticket":"`)+10:][:32]
+	if code, body := ctlCall(t, mux, lan, "/api/v1/control/device", pause+`,"ticket":"`+tk+`"}`); code != 200 {
+		t.Fatalf("pause = %d %s", code, body)
+	}
+	c.devices.Pending = append(c.devices.Pending, policy.Notice{MAC: tKid, Name: "kid"})
+	if code, body := ctlCall(t, mux, lan, "/api/v1/control/forget", `{"mac":"`+tKid+`"}`); code != 200 ||
+		!strings.Contains(body, `"devices":[]`) || !strings.Contains(body, `"newDevices":[]`) {
+		t.Fatalf("forget = %d %s", code, body)
+	}
+	if code, body := ctlCall(t, mux, lan, "/api/v1/control/forget", `{"mac":"bad"}`); code != 400 {
+		t.Fatalf("bad mac = %d %s", code, body)
+	}
+}
+
 func TestControlRoutes(t *testing.T) {
 	installTestSite(t)
 	a, c, k := testControl(t, true)

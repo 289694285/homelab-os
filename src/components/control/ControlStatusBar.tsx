@@ -45,21 +45,13 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
     setOpen(false);
   };
 
-  // Hide the "暂停上网 N" summary chip; paused new devices already show their
-  // own red "禁止联网" toggle in the row below.
-  const chips = statusChips(status).filter(c => c.key !== "pause");
-  if (!status || chips.length === 0) return null;
-  // New-device rows already carry the pause/resume toggle; skip their duplicate
-  // paused row in the controlled-devices list above.
-  const controlledDevices = status.devices.filter(
-    d => !status.newDevices.some(n => sameMac(n.mac, d.mac))
-  );
   // Pausing a new device is confirmed in a modal dialog rather than the strip.
-  const pauseTarget = action.armed && action.armed.intent.action === "pause"
+  // Computed before any early return so the hook order below stays stable.
+  const pauseTarget = action.armed && action.armed.intent.action === "pause" && status
     ? status.newDevices.find(n => sameMac(n.mac, action.armed!.intent.mac))
     : undefined;
   // Restoring internet is confirmed the same way.
-  const restoreDev = restoreTarget
+  const restoreDev = restoreTarget && status
     ? status.newDevices.find(n => sameMac(n.mac, restoreTarget))
     : undefined;
   const modal = pauseTarget
@@ -87,6 +79,16 @@ export function ControlStatusBar({ onOpenDevice }: { onOpenDevice: (mac: string)
     if (modal?.mode === "pause" && action.busy) { setCountdown(10); return; }
     closeModal();
   }, [modalKey, countdown]);
+
+  // Hide the "暂停上网 N" summary chip; paused new devices already show their
+  // own red "禁止联网" toggle in the row below.
+  const chips = statusChips(status).filter(c => c.key !== "pause");
+  if (!status || chips.length === 0) return null;
+  // New-device rows already carry the pause/resume toggle; skip their duplicate
+  // paused row in the controlled-devices list above.
+  const controlledDevices = status.devices.filter(
+    d => !status.newDevices.some(n => sameMac(n.mac, d.mac))
+  );
 
   const run = async (work: () => Promise<{ status: ControlStatus }>) => {
     action.setError(null);

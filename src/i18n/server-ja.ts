@@ -692,6 +692,7 @@ export const SERVER_JA: Record<string, string> = {
   "未配置可用存储卷，请在 site.json 中配置 storageMounts 或 driveRoots": "利用可能なストレージボリュームが設定されていません。site.json で storageMounts または driveRoots を設定してください",
   "未挂载": "未マウント",
   "USB drive": "USB ドライブ",
+  "未检测到该类型的磁盘": "この種類のディスクは検出されていません",
   "没有可读取 S.M.A.R.T. 的磁盘": "S.M.A.R.T. 対応のディスクがありません",
   "正在读取磁盘列表…": "ディスク一覧を読み込み中…",
   "USB 存储": "USB ストレージ",

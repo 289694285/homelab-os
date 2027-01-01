@@ -368,6 +368,14 @@ Percentage Used:                    3%
 		t.Fatalf("unknown dynamic disk: %d", rec.Code)
 	}
 
+	// Fixed empty slot (category without a physical device) -> empty report, not an error.
+	deps.DeviceInfos = func() []SmartDeviceInfo { return []SmartDeviceInfo{{ID: "hdd", Kind: "hdd"}} }
+	rec = httptest.NewRecorder()
+	HandleSmart(rec, httptest.NewRequest(http.MethodGet, "/smart?disk=hdd", nil), deps)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"attrs":[]`) || !strings.Contains(rec.Body.String(), `"state":"unknown"`) {
+		t.Fatalf("empty slot: %d %s", rec.Code, rec.Body.String())
+	}
+
 	// Empty smartctl output -> 502 & ErrToolBusy -> 429
 	depsEmpty := SmartDeps{
 		Cache:     &SmartCache{},

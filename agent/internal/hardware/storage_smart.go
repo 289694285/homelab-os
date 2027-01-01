@@ -2,6 +2,7 @@ package hardware
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -64,36 +65,60 @@ type SmartDeviceInfo struct {
 	Kind   string `json:"kind"` // nvme | ssd | hdd | usb
 }
 
-// SmartDeviceInfos enumerates every disk that can be probed with smartctl:
-// the configured primary/secondary storage plus hot-plug USB drives.
-// Kind reflects what the disk actually is, so the console never labels an
-// SATA SSD as "NVMe" just because it is the primary drive.
+// SmartDeviceInfos enumerates the disks that can be probed with smartctl.
+// The console's SMART page always shows three fixed categories — NVMe, SSD,
+// HDD — so a slot without a physical device comes back with an empty Device
+// and the UI renders a placeholder. USB drives are appended only while one is
+// actually plugged in, so unplugging hides the USB tab automatically.
 func SmartDeviceInfos(site *config.SiteConfig) []SmartDeviceInfo {
-	out := []SmartDeviceInfo{}
+	byKind := map[string][]SmartDeviceInfo{}
 	seen := map[string]bool{}
-	add := func(id, base string) {
+	add := func(base string) {
 		if base == "" || seen[base] {
 			return
 		}
 		seen[base] = true
-		info := SmartDeviceInfo{ID: id, Device: "/dev/" + base, Model: readBlockModel(base, "")}
+		kind := "ssd"
 		switch {
 		case strings.HasPrefix(base, "nvme"):
-			info.Kind = "nvme"
+			kind = "nvme"
 		case detectDiskTransport(base) == "USB":
-			info.Kind = "usb"
+			kind = "usb"
 		case ReadTrim(filepath.Join("/sys/block", base, "queue/rotational")) == "1":
-			info.Kind = "hdd"
-		default:
-			info.Kind = "ssd"
+			kind = "hdd"
 		}
-		out = append(out, info)
+		byKind[kind] = append(byKind[kind], SmartDeviceInfo{Device: "/dev/" + base, Model: readBlockModel(base, "")})
 	}
 	primary, secondary := TrackedBlockDevices(site)
-	add(primary, primary)
-	add(secondary, secondary)
-	for _, base := range usbStorageDisks(seen) {
-		add("usb-"+base, base)
+	add(primary)
+	add(secondary)
+	for _, base := range usbStorageDisks(map[string]bool{}) {
+		add(base)
+	}
+	out := []SmartDeviceInfo{}
+	for _, kind := range []string{"nvme", "ssd", "hdd"} {
+		list := byKind[kind]
+		if len(list) == 0 {
+			out = append(out, SmartDeviceInfo{ID: kind, Kind: kind}) // fixed empty slot
+			continue
+		}
+		for i := range list {
+			list[i].ID = kind
+			list[i].Kind = kind
+			if i > 0 {
+				list[i].ID = fmt.Sprintf("%s-%d", kind, i+1)
+			}
+			out = append(out, list[i])
+		}
+	}
+	for i := range byKind["usb"] {
+		info := byKind["usb"][i]
+		info.ID = "usb"
+		if i > 0 {
+			info.ID = fmt.Sprintf("usb-%d", i+1)
+		}
+		info.Kind = "usb"
+		out = append(out, info)
 	}
 	return out
 }
@@ -182,18 +207,21 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 		return
 	}
 	dev, kind, model := "", "", ""
+	matched := false
 	if deps.DeviceInfos != nil {
 		for _, info := range deps.DeviceInfos() {
 			if info.ID == disk {
 				dev, kind, model = info.Device, info.Kind, info.Model
+				matched = true
 				break
 			}
 		}
 	}
-	if dev == "" {
+	if !matched {
 		var ok bool
 		if dev, ok = deps.Devices[disk]; ok {
 			// Legacy id: derive the kind conservatively from the device node.
+			matched = true
 			switch {
 			case strings.HasPrefix(dev, "/dev/nvme"):
 				kind = "nvme"
@@ -204,8 +232,13 @@ func HandleSmart(w http.ResponseWriter, r *http.Request, deps SmartDeps) {
 			}
 		}
 	}
-	if dev == "" {
+	if !matched {
 		httpx.WriteAPIError(w, http.StatusBadRequest, httpx.CodeBadRequest, "invalid disk")
+		return
+	}
+	if dev == "" {
+		// Fixed category slot without a physical device behind it.
+		httpx.WriteJSON(w, SmartReport{Disk: disk, Kind: kind, State: "unknown", Attrs: []SmartAttr{}})
 		return
 	}
 	deps.Cache.mu.Lock()

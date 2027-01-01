@@ -191,6 +191,7 @@ const SMART_KIND_LABEL: Record<string, string> = {
   hdd: tr("机械盘"),
   usb: tr("USB 存储"),
 };
+const SMART_KIND_ORDER: Record<string, number> = { nvme: 0, ssd: 1, hdd: 2, usb: 3 };
 
 export function SmartSection() {
   const [devices, setDevices] = useState<SmartDeviceInfo[] | null>(null);
@@ -202,25 +203,33 @@ export function SmartSection() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    getJSON<{ devices: SmartDeviceInfo[] }>("/api/v1/tools/storage/smart", ctrl.signal)
-      .then((d) => {
-        const list = (d.devices ?? []).filter((x) => x && x.id && x.device);
-        if (ctrl.signal.aborted) return;
-        setDevices(list);
-        setDisk((cur) => (cur && list.some((x) => x.id === cur) ? cur : list[0]?.id ?? ""));
-      })
-      .catch((e) => {
-        // Older agent without the device list: fall back to the legacy roots.
-        if (!ctrl.signal.aborted) {
-          setDevices([
-            { id: "nvme", device: "/dev/nvme0", kind: "nvme" },
-            { id: "sata", device: "/dev/sda", kind: "hdd" },
-          ]);
-          setDisk((cur) => cur || "nvme");
-          setError(errorText(e));
-        }
-      });
-    return () => ctrl.abort();
+    const load = () =>
+      getJSON<{ devices: SmartDeviceInfo[] }>("/api/v1/tools/storage/smart", ctrl.signal)
+        .then((d) => {
+          const list = (d.devices ?? [])
+            .filter((x) => x && x.id && x.kind && SMART_KIND_ORDER[x.kind] !== undefined)
+            .sort((a, b) => (SMART_KIND_ORDER[a.kind] ?? 9) - (SMART_KIND_ORDER[b.kind] ?? 9));
+          if (ctrl.signal.aborted) return;
+          setDevices(list);
+          setDisk((cur) => (cur && list.some((x) => x.id === cur) ? cur : list[0]?.id ?? ""));
+        })
+        .catch((e) => {
+          // Older agent without the device list: fall back to the legacy roots.
+          if (!ctrl.signal.aborted) {
+            setDevices([
+              { id: "nvme", device: "/dev/nvme0", kind: "nvme" },
+              { id: "sata", device: "/dev/sda", kind: "hdd" },
+            ]);
+            setDisk((cur) => cur || "nvme");
+            setError(errorText(e));
+          }
+        });
+    void load();
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => {
+      ctrl.abort();
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -271,7 +280,7 @@ export function SmartSection() {
           <RotateCw size={13} className={loading ? "animate-spin" : ""} />
         </Button>
       </div>
-      {curDev && (
+      {curDev?.device && (
         <div className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
           {curDev.model ? `${curDev.model} · ` : ""}
           {curDev.device}
@@ -282,10 +291,13 @@ export function SmartSection() {
           {error}
         </div>
       )}
-      {report && report.state !== "active" && (
+      {report && report.state !== "active" && report.attrs.length > 0 && (
         <div className="tool-note" data-tone="warn">
           {tr("机械盘{0}，未读取属性以免唤醒。{1}", POWER[report.state] ?? POWER.unknown, report.attrs.length > 0 ? tr("下方为 {0} 的读数。", fmtTime(report.readAt)) : "")}
         </div>
+      )}
+      {report && report.attrs.length === 0 && !error && !loading && (
+        <div className="tool-empty">{tr("未检测到该类型的磁盘")}</div>
       )}
       {report && report.attrs.length > 0 && (
         <div className="tool-list">

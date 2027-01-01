@@ -692,6 +692,7 @@ export const SERVER_VI: Record<string, string> = {
   "未配置可用存储卷，请在 site.json 中配置 storageMounts 或 driveRoots": "Chưa cấu hình volume lưu trữ. Hãy đặt storageMounts hoặc driveRoots trong site.json.",
   "未挂载": "Chưa gắn kết",
   "USB drive": "Ổ USB",
+  "未检测到该类型的磁盘": "Không phát hiện ổ đĩa thuộc loại này",
   "没有可读取 S.M.A.R.T. 的磁盘": "Không có ổ nào hỗ trợ S.M.A.R.T.",
   "正在读取磁盘列表…": "Đang tải danh sách ổ đĩa…",
   "USB 存储": "Lưu trữ USB",

@@ -692,6 +692,7 @@ export const SERVER_EN: Record<string, string> = {
   "未配置可用存储卷，请在 site.json 中配置 storageMounts 或 driveRoots": "No storage volume configured. Set storageMounts or driveRoots in site.json.",
   "未挂载": "Not mounted",
   "USB drive": "USB drive",
+  "未检测到该类型的磁盘": "No disk of this type detected",
   "没有可读取 S.M.A.R.T. 的磁盘": "No S.M.A.R.T.-capable disk found",
   "正在读取磁盘列表…": "Loading disk list…",
   "USB 存储": "USB storage",

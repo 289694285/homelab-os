@@ -6,7 +6,7 @@ import { createLiveBaseSnapshot, mergeLiveTelemetry } from "../src/engine/liveAd
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import {
-  armGuard, commitControl, controlStore, forgetDevice, formatRemaining, isRandomMac, prepareControl, sqmBody, statusChips,
+  armGuard, commitControl, controlStore, forgetDevice, formatRemaining, isRandomMac, prepareControl, sqmBody, statusChips, untrustDevice,
 } from "../src/components/control/controlModel.ts";
 
 let vite;
@@ -22,6 +22,9 @@ test.before(async () => {
     plugins: [{ name: "expanded-strip", enforce: "pre", transform(source, id) {
       if (id.endsWith("/control/ControlStatusBar.tsx?expanded")) {
         return source.replace("[open, setOpen] = useState(false)", "[open, setOpen] = useState(true)");
+      }
+      if (id.endsWith("/control/DeviceTrustControls.tsx?confirm")) {
+        return source.replace("const [confirming, setConfirming] = useState(false)", "const [confirming, setConfirming] = useState(true)");
       }
     } }],
     server: { middlewareMode: true, watch: null, hmr: false, ws: false },
@@ -115,6 +118,35 @@ test("deleting a new device posts its address to the forget endpoint", async (t)
   });
   await forgetDevice("3A:00:00:00:00:09");
   assert.deepEqual(calls, [["/api/v1/control/forget", { mac: "3A:00:00:00:00:09" }]]);
+});
+
+test("untrusting a trusted device posts its address to the untrust endpoint", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (path, init) => {
+    calls.push([path, JSON.parse(init.body)]);
+    return Response.json({ ok: true, status: idle });
+  });
+  await untrustDevice("AA:BB:CC:00:00:07");
+  assert.deepEqual(calls, [["/api/v1/control/untrust", { mac: "AA:BB:CC:00:00:07" }]]);
+});
+
+test("the trust row only shows for trusted devices and confirms in a dialog", async () => {
+  const { DeviceTrustControls } = await component("DeviceTrustControls");
+  const store = (await vite.ssrLoadModule("/src/components/control/controlModel.ts")).controlStore;
+  store.set(null);
+  assert.equal(render(DeviceTrustControls, { mac: "AA:BB:CC:00:00:07", name: "书房电脑" }), "");
+  store.set({ ...idle, trusted: { "AA:BB:CC:00:00:07": true } });
+  const row = render(DeviceTrustControls, { mac: "aa:bb:cc:00:00:07", name: "书房电脑" });
+  assert.match(row, /设备信任/);
+  assert.match(row, /取消信任/);
+  assert.doesNotMatch(row, /确认取消信任/);
+  const { DeviceTrustControls: confirmOpen } = await vite.ssrLoadModule("/src/components/control/DeviceTrustControls.tsx?confirm");
+  const modal = render(confirmOpen, { mac: "AA:BB:CC:00:00:07", name: "书房电脑" });
+  assert.match(modal, /取消信任 书房电脑？/);
+  assert.match(modal, /AA:BB:CC:00:00:07/);
+  assert.match(modal, /取消 \(10s\)/);
+  assert.match(modal, /确认取消信任/);
+  store.set(null);
 });
 
 test("control writes stay isolated inside control components and diagnostics stay compact", async () => {

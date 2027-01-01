@@ -143,6 +143,7 @@ func (h controlRoutes) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/control/wol", h.controlPost(h.handleControlWOL))
 	mux.HandleFunc("/api/v1/control/role", h.controlPost(h.handleControlRole))
 	mux.HandleFunc("/api/v1/control/trust", h.controlPost(h.handleControlTrust))
+	mux.HandleFunc("/api/v1/control/untrust", h.controlPost(h.handleControlUntrust))
 	mux.HandleFunc("/api/v1/control/forget", h.controlPost(h.handleControlForget))
 
 	diagSlot := make(chan struct{}, 1)
@@ -341,6 +342,15 @@ func (h controlRoutes) handleControlTrust(w http.ResponseWriter, _ *http.Request
 	ctl := h.deps.Control()
 	if err := ctl.devices.Trust(q.MAC, q.Role); err != nil {
 		writeControlDeviceBookErr(w, "trust", err)
+		return
+	}
+	h.writeControlResult(w, op, nil)
+}
+
+func (h controlRoutes) handleControlUntrust(w http.ResponseWriter, _ *http.Request, q ctlRequest, op ctlOperator) {
+	ctl := h.deps.Control()
+	if err := ctl.devices.Untrust(q.MAC); err != nil {
+		writeControlDeviceBookErr(w, "untrust", err)
 		return
 	}
 	h.writeControlResult(w, op, nil)

@@ -33,6 +33,7 @@ export interface ControlStatus {
   devices: ControlDevice[];
   newDevices: NewDevice[];
   roles: Record<string, string>;
+  trusted?: Record<string, boolean>;
   pending?: { name: string; remaining: number; restoring?: boolean; manual?: boolean };
   operator: { ip?: string; mac?: string };
 }
@@ -227,7 +228,16 @@ export const releaseDevice = (mac: string) => post<{ status: ControlStatus }>("/
 export const wakeDevice = (mac: string) => post<{ ok: boolean }>("/api/v1/control/wol", { mac });
 export const setDeviceRole = (mac: string, role: string) => post<{ status: ControlStatus }>("/api/v1/control/role", { mac, role });
 export const trustDevice = (mac: string, role = "") => post<{ status: ControlStatus }>("/api/v1/control/trust", { mac, role });
+export const untrustDevice = (mac: string) => post<{ status: ControlStatus }>("/api/v1/control/untrust", { mac });
 export const forgetDevice = (mac: string) => post<{ status: ControlStatus }>("/api/v1/control/forget", { mac });
+
+// Trusted devices are the acknowledged entries in the device book. Known keys
+// are uppercase, but a case-insensitive fallback keeps the check robust.
+export function isTrustedDevice(status: ControlStatus | null, mac: string): boolean {
+  const trusted = status?.trusted;
+  if (!trusted || !mac) return false;
+  return Boolean(trusted[mac] || trusted[mac.toUpperCase()]);
+}
 export const fetchSqm = () => get<SqmState>("/api/v1/system/sqm-mode");
 export const fetchUpnp = () => get<UpnpState>("/api/v1/control/upnp");
 export function diagnose(target: { mac?: string; ip?: string; domain?: string }): Promise<DiagReport> {

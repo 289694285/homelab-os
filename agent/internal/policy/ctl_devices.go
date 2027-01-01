@@ -276,6 +276,37 @@ func (b *DeviceBook) Forget(mac string) error {
 	})
 }
 
+// Untrust withdraws trust from one device: it leaves the known and seen sets,
+// so its next appearance is discovered as a new device again. Role labels are
+// kept, and unlike Forget it also applies to a device that is online.
+func (b *DeviceBook) Untrust(mac string) error {
+	mac = UpperMAC(mac)
+	if mac == "" {
+		return errors.New("无效参数")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.updateLocked(func() error {
+		if _, ok := b.Known[mac]; !ok {
+			return nil
+		}
+		delete(b.Known, mac)
+		delete(b.Seen, mac)
+		return nil
+	})
+}
+
+// TrustedSet reports which MACs are currently trusted (acknowledged).
+func (b *DeviceBook) TrustedSet() map[string]bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make(map[string]bool, len(b.Known))
+	for mac := range b.Known {
+		out[mac] = true
+	}
+	return out
+}
+
 // Online reports whether the latest sample saw this device online.
 func (b *DeviceBook) Online(mac string) bool {
 	mac = UpperMAC(mac)
@@ -541,6 +572,7 @@ type Status struct {
 	Devices    []DeviceStatus    `json:"devices"`
 	NewDevices []Notice          `json:"newDevices"`
 	Roles      map[string]string `json:"roles"`
+	Trusted    map[string]bool   `json:"trusted,omitempty"`
 	Pending    *safeops.Pending  `json:"pending,omitempty"`
 	Operator   Operator          `json:"operator"`
 }
@@ -599,6 +631,7 @@ func (c *ControlPlane) Status(op Operator) Status {
 	if c.Devices != nil {
 		st.NewDevices = c.Devices.Notices()
 		st.Roles = c.Devices.RoleMap()
+		st.Trusted = c.Devices.TrustedSet()
 	}
 	if c.deps.InstalledRouter {
 		if store := safeops.Installed(nil); store.HasPending() {

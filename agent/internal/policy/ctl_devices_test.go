@@ -81,6 +81,36 @@ func TestForgetRemovesEveryRecord(t *testing.T) {
 	}
 }
 
+func TestUntrustKeepsRoleAndAllowsOnlineDevice(t *testing.T) {
+	const mac = "02:00:00:00:00:33"
+	b, repair := brokenBook(t)
+	b.Roles[mac], b.Known[mac], b.Seen[mac] = "iot", 1, 1
+	b.online = map[string]bool{mac: true}
+	if err := b.Untrust(mac); err == nil {
+		t.Fatal("expected the write to fail")
+	}
+	if b.Roles[mac] != "iot" || b.Known[mac] == 0 || b.Seen[mac] == 0 {
+		t.Fatal("failed write changed the book")
+	}
+	repair()
+	if err := b.Untrust(mac); err != nil {
+		t.Fatal(err)
+	}
+	got := NewDeviceBookAt(b.path)
+	if got.Known[mac] != 0 || got.Seen[mac] != 0 {
+		t.Fatalf("trust survived untrust: %+v", got)
+	}
+	if got.Roles[mac] != "iot" {
+		t.Fatalf("role label should survive untrust: %+v", got)
+	}
+	if b.TrustedSet()[mac] {
+		t.Fatal("device should no longer be trusted")
+	}
+	if err := b.Untrust("not-a-mac"); err == nil {
+		t.Fatal("an invalid address must be rejected")
+	}
+}
+
 func TestForgetRefusesOnlineDevice(t *testing.T) {
 	const mac = "02:00:00:00:00:32"
 	b := NewDeviceBookAt("")

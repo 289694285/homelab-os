@@ -12,6 +12,7 @@ import { ClientPathStrip } from "../../components/v5/ClientPathStrip";
 import { ConnectionLogList } from "../../components/v5/ConnectionLogList";
 import { ToggleSwitch } from "../../components/ui/Primitives";
 import { DevicePauseControls } from "../../components/control/DevicePauseControls";
+import { DeviceTrustControls } from "../../components/control/DeviceTrustControls";
 import { ConnectivityDiagnoser } from "../../components/control/ConnectivityDiagnoser";
 import { ClientDetailLogsPanel, type ClientModalTab } from "../../components/v5/ClientDetailLogsPanel";
 import { DualAreaChart, InsetKeyValueRow, fmtCompactRate, fmtGb } from "../../components/v5/UniFiPrimitives";
@@ -277,6 +278,7 @@ function ClientGovernanceSection({
           />
         </div>
         <div className="flex flex-1 flex-col">{detailPolicySlot}</div>
+        <DeviceTrustControls key={client.mac} mac={client.mac} name={client.alias || client.name} />
       </section>
 
       {compact ? (

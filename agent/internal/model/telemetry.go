@@ -31,6 +31,8 @@ type FanTelemetry struct {
 type USBDevice struct {
 	Bus         int      `json:"bus"`
 	DevPath     string   `json:"devPath"`
+	RootPort    string   `json:"rootPort,omitempty"`
+	Onboard     bool     `json:"onboard,omitempty"`
 	PortLabel   string   `json:"portLabel,omitempty"`
 	Name        string   `json:"name"`
 	VendorID    string   `json:"vendorId"`

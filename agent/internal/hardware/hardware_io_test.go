@@ -35,6 +35,16 @@ func TestHardwareIO(t *testing.T) {
 	usb("3-2/product", "Keyboard")
 	usb("3-2/3-2:1.0/bInterfaceClass", "03")
 	usb("3-2:1.0/speed", "480")
+	// Soldered onboard audio/HID chip: firmware marks the port non-removable.
+	usb("3-8/speed", "12")
+	usb("3-8/manufacturer", "CSCTEK")
+	usb("3-8/product", "USB Audio and HID")
+	usb("3-8/idVendor", "0573")
+	usb("3-8/idProduct", "1573")
+	usb("3-8/removable", "fixed")
+	usb("3-8/devnum", "3")
+	usb("3-8/3-8:1.0/bInterfaceClass", "01")
+	usb("3-8/3-8:1.3/bInterfaceClass", "03")
 	for k, v := range map[string]string{
 		"speed": "5000", "manufacturer": "ACME", "product": "SSD",
 		"idVendor": "1234", "idProduct": "ab12", "bMaxPower": "896mA",
@@ -66,29 +76,36 @@ func TestHardwareIO(t *testing.T) {
 			t.Fatal(slots)
 		}
 	}
-	if len(h.USBDevices) != 2 || h.USBDevices[0].DeviceClass != "hid" || h.DiskActiveMBs != nil {
+	if len(h.USBDevices) != 3 || h.USBDevices[0].DeviceClass != "hid" || h.DiskActiveMBs != nil {
 		t.Fatal(h)
 	}
-	d := h.USBDevices[1]
-	if d.BlockDevice != "sdb" || d.DeviceClass != "storage" || d.Name != "ACME SSD" || d.Bus != 4 || d.DevPath != "1" || d.SpeedMbps != 5000 || d.PortLabel != "USB 3.0 #1" || d.MaxPowerMa == nil || *d.MaxPowerMa != 896 || d.ReadMBs != nil {
+	onboard := h.USBDevices[1]
+	if !onboard.Onboard || onboard.PortLabel != "" || onboard.RootPort != "8" || onboard.Name != "CSCTEK USB Audio and HID" || onboard.SpeedMbps != 12 {
+		t.Fatal(onboard)
+	}
+	d := h.USBDevices[2]
+	if d.BlockDevice != "sdb" || d.DeviceClass != "storage" || d.Name != "ACME SSD" || d.Bus != 4 || d.DevPath != "1" || d.RootPort != "1" || d.Onboard || d.SpeedMbps != 5000 || d.PortLabel != "USB 3.0 #1" || d.MaxPowerMa == nil || *d.MaxPowerMa != 896 || d.ReadMBs != nil {
 		t.Fatal(d)
+	}
+	if h.USB2Slots[1].State != "empty" {
+		t.Fatal("onboard USB device must not occupy a front-panel slot")
 	}
 	stats("1 0 2010 0 1 0 4020 0")
 	h = c.Sample(ioTestSite, now.Add(2*time.Second))
-	d = h.USBDevices[1]
+	d = h.USBDevices[2]
 	if d.ReadMBs == nil || *d.ReadMBs != 0.512 || *d.WriteMBs != 1.024 || *h.DiskActiveMBs != 3.072 {
 		t.Fatal(h)
 	}
 	stats("1 0 1 0 1 0 1 0")
 	h = c.Sample(ioTestSite, now.Add(4*time.Second))
-	if h.DiskActiveMBs != nil || h.USBDevices[1].ReadMBs != nil {
+	if h.DiskActiveMBs != nil || h.USBDevices[2].ReadMBs != nil {
 		t.Fatal("counter reset")
 	}
 	if err := os.RemoveAll(filepath.Join(root, "bus/usb/devices/4-1")); err != nil {
 		t.Fatal(err)
 	}
 	h = c.Sample(ioTestSite, now.Add(12*time.Second))
-	if h.DiskActiveMBs != nil || h.USB3Slots[0].State != "empty" || len(h.USBDevices) != 1 {
+	if h.DiskActiveMBs != nil || h.USB3Slots[0].State != "empty" || len(h.USBDevices) != 2 || !h.USBDevices[1].Onboard {
 		t.Fatal(h)
 	}
 }

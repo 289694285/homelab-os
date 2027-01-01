@@ -119,8 +119,10 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 	// Reuse descriptors only while the kernel's device number is unchanged.
 	// A storage interface may appear before its SCSI disk is ready.
 	type attached struct {
-		device model.USBDevice
-		path   string
+		device  model.USBDevice
+		path    string
+		root    string
+		onboard bool
 	}
 	var all []attached
 	for _, entry := range entries {
@@ -145,19 +147,32 @@ func (c *IOCollector) usb(out *model.HardwareIOTelemetry, now time.Time, next ma
 		if d.VendorID == "" && d.ProductID == "" && d.SpeedMbps == 0 {
 			continue
 		}
+		// Firmware marks soldered/internal USB devices as non-removable.
+		// They stay visible, but never occupy a front-panel USB slot.
+		d.RootPort = p
+		d.Onboard = strings.EqualFold(strings.TrimSpace(ReadAttr(path+"/removable")), "fixed")
 		devices[key] = d
 		if d.BlockDevice != "" {
 			d.ReadMBs, d.WriteMBs = c.diskRates(d.BlockDevice, key+"/"+d.BlockDevice, now, next)
+		}
+		if d.Onboard {
+			d.PortLabel = ""
+			all = append(all, attached{d, name, name, true})
+			continue
 		}
 		// A downstream hub shares one physical connector with all its children.
 		root, _, _ := strings.Cut(name, ".")
 		if label := c.slots[root]; label != "" && (name != root || strings.HasPrefix(label, "USB 3") == (d.SpeedMbps >= 5000)) {
 			slots[root] = label
 		}
-		all = append(all, attached{d, root})
+		all = append(all, attached{d, root, root, false})
 	}
 	for _, item := range all {
 		d := item.device
+		if item.onboard {
+			out.USBDevices = append(out.USBDevices, d)
+			continue
+		}
 		if slots[item.path] == "" && d.SpeedMbps > 0 {
 			group := out.USB2Slots
 			if d.SpeedMbps >= 5000 {

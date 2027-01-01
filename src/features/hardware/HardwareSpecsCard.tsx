@@ -78,25 +78,40 @@ export function HardwareSpecsCard({
       : []),
   ];
 
-  const usbDevByPort = new Map((io?.usbDevices ?? []).map((u) => [u.portLabel ?? "", u.name]));
+  const usbDevices = io?.usbDevices ?? [];
+  const usbByPort = new Map(usbDevices.filter((u) => u.portLabel).map((u) => [u.portLabel ?? "", u]));
+  const usbDetail = (u: { name: string; rootPort?: string }) =>
+    u.rootPort ? `${u.name} · ${tr("端口 {0}", u.rootPort)}` : u.name;
+  const onboardUsb = usbDevices.filter((u) => u.onboard);
   const frontIoItems = [
-    ...(io?.usb3Slots ?? []).map((s) => ({
-      label: s.portLabel,
-      active: s.state === "connected",
-      detail: usbDevByPort.get(s.portLabel) || (s.state === "connected" ? tr("已接入") : tr("空闲")),
-    })),
-    ...(io?.usb2Slots ?? []).map((s) => ({
-      label: s.portLabel,
-      active: s.state === "connected",
-      detail: usbDevByPort.get(s.portLabel) || (s.state === "connected" ? tr("已接入") : tr("空闲")),
-    })),
+    ...(io?.usb3Slots ?? []).map((s) => {
+      const dev = usbByPort.get(s.portLabel);
+      return {
+        label: s.portLabel,
+        active: s.state === "connected",
+        detail: dev ? usbDetail(dev) : s.state === "connected" ? tr("已接入") : tr("空闲"),
+      };
+    }),
+    ...(io?.usb2Slots ?? []).map((s) => {
+      const dev = usbByPort.get(s.portLabel);
+      return {
+        label: s.portLabel,
+        active: s.state === "connected",
+        detail: dev ? usbDetail(dev) : s.state === "connected" ? tr("已接入") : tr("空闲"),
+      };
+    }),
     { label: "HDMI", active: io?.hdmi === "connected", detail: io?.hdmi === "connected" ? tr("已连接") : tr("未接显示器") },
     { label: "DisplayPort", active: io?.dp === "connected", detail: io?.dp === "connected" ? tr("已连接") : tr("未接显示器") },
     {
       label: `Console (${io?.console || "ttyS0"})`,
       active: Boolean(io?.consoleActive),
-      detail: io?.consoleActive ? tr("会话活跃") : tr("待机"),
+      detail: io?.consoleActive ? tr("内核控制台已启用") : tr("内核控制台未启用"),
     },
+    ...onboardUsb.map((u) => ({
+      label: tr("板载 USB"),
+      active: false,
+      detail: usbDetail(u),
+    })),
   ];
 
   return (

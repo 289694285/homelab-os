@@ -291,6 +291,8 @@ export type FanCommand = Pick<FanTelemetry, "mode"> &
 export interface HardwareUSBDevice {
   bus: number;
   devPath: string;
+  rootPort?: string;
+  onboard?: boolean;
   portLabel?: string;
   name: string;
   vendorId: string;

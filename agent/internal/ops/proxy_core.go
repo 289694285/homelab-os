@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -152,7 +153,78 @@ func FetchMihomoRuleProviders(ctx context.Context, cfg MihomoClientConfig) ([]mo
 			UpdatedAt: updated,
 		})
 	}
+	if len(list) == 0 {
+		// sing-box exposes native rule_set entries only through GET /rules;
+		// clash /providers/rules stays empty. Aggregate rule references into
+		// read-only synthetic providers so the rule-set view still has data.
+		if fb, fbErr := fetchRuleSetFallback(ctx, cfg); fbErr == nil && len(fb) > 0 {
+			return fb, nil
+		}
+	}
 	sort.Slice(list, func(i, j int) bool { return list[i].RuleCount > list[j].RuleCount })
+	return list, nil
+}
+
+var (
+	ruleSetListRe   = regexp.MustCompile(`rule_set=\[([^\]]*)\]`)
+	ruleSetSingleRe = regexp.MustCompile(`rule_set=([^\s&()\[]+)`)
+)
+
+// ruleSetRefs extracts every rule_set name referenced by a clash /rules payload
+// line, covering both the single form "rule_set=name" and the bracket list form
+// "rule_set=[a && b]" used by logical rules.
+func ruleSetRefs(payload string) []string {
+	var out []string
+	for _, m := range ruleSetListRe.FindAllStringSubmatch(payload, -1) {
+		// Bracket lists are space- and/or "&&"-separated.
+		out = append(out, strings.Fields(strings.ReplaceAll(m[1], "&&", " "))...)
+	}
+	for _, m := range ruleSetSingleRe.FindAllStringSubmatch(payload, -1) {
+		if name := strings.TrimSpace(m[1]); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func fetchRuleSetFallback(ctx context.Context, cfg MihomoClientConfig) ([]model.MihomoRuleProvider, error) {
+	resp, err := MihomoReqCtx(ctx, cfg, "GET", "/rules", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("mihomo /rules HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		Rules []struct {
+			Type    string `json:"type"`
+			Payload string `json:"payload"`
+		} `json:"rules"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	for _, r := range payload.Rules {
+		for _, name := range ruleSetRefs(r.Payload) {
+			counts[name]++
+		}
+	}
+	list := make([]model.MihomoRuleProvider, 0, len(counts))
+	for name, n := range counts {
+		behavior := "domain"
+		if strings.HasSuffix(name, "-ip") || strings.Contains(name, "geoip") {
+			behavior = "ipcidr"
+		}
+		list = append(list, model.MihomoRuleProvider{
+			Name:      name,
+			Behavior:  behavior,
+			RuleCount: n,
+			UpdatedAt: "--",
+			Synthetic: true,
+		})
+	}
 	return list, nil
 }
 

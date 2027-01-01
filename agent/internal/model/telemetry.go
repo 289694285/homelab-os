@@ -252,6 +252,10 @@ type MihomoRuleProvider struct {
 	Behavior  string `json:"behavior"`
 	RuleCount int    `json:"ruleCount"`
 	UpdatedAt string `json:"updatedAt"`
+	// Synthetic marks providers aggregated from GET /rules for cores (e.g.
+	// sing-box native rule_set) that expose no clash rule providers. They are
+	// read-only: PUT /providers/rules/<name> would 404.
+	Synthetic bool `json:"synthetic,omitempty"`
 }
 
 type MihomoTelemetry struct {

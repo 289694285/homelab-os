@@ -257,7 +257,12 @@ func (h proxyRoutes) handleMihomoRulesUpdate(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	updated := 0
+	total := 0
 	for _, p := range provs {
+		if p.Synthetic {
+			continue // sing-box native rule sets are read-only via the clash API
+		}
+		total++
 		resp, err := ob.mihomoReqCtx(r.Context(), http.MethodPut, "/providers/rules/"+url.PathEscape(p.Name), nil)
 		if err == nil {
 			_ = resp.Body.Close()
@@ -273,13 +278,13 @@ func (h proxyRoutes) handleMihomoRulesUpdate(w http.ResponseWriter, r *http.Requ
 			a.mihomo.mu.Unlock()
 		}
 	})
-	allFailed := len(provs) > 0 && updated == 0
-	a.recordAudit("operation", "notice", fmt.Sprintf("刷新代理规则集 %d/%d", updated, len(provs)), map[string]string{
-		"updated": fmt.Sprintf("%d", updated), "total": fmt.Sprintf("%d", len(provs)), "client": requestClientIP(r),
+	allFailed := total > 0 && updated == 0
+	a.recordAudit("operation", "notice", fmt.Sprintf("刷新代理规则集 %d/%d", updated, total), map[string]string{
+		"updated": fmt.Sprintf("%d", updated), "total": fmt.Sprintf("%d", total), "client": requestClientIP(r),
 	})
 	if allFailed {
-		writeJSONStatus(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "刷新代理规则集失败", "updated": updated, "total": len(provs)})
+		writeJSONStatus(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "刷新代理规则集失败", "updated": updated, "total": total})
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true, "updated": updated, "total": len(provs)})
+	writeJSON(w, map[string]any{"ok": true, "updated": updated, "total": total})
 }

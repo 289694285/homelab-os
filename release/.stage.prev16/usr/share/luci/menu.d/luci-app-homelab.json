@@ -1,0 +1,13 @@
+{
+	"admin/homelab": {
+		"title": "HomeLab OS",
+		"order": 15,
+		"action": { "type": "firstchild" },
+		"depends": { "acl": [ "luci-app-homelab" ] }
+	},
+	"admin/homelab/console": {
+		"title": "网络控制台",
+		"order": 1,
+		"action": { "type": "view", "path": "homelab/console_hl2" }
+	}
+}

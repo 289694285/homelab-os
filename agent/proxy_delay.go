@@ -87,7 +87,9 @@ func (a *Agent) measureMihomoNodeDelay(ctx context.Context, nodeName string) int
 }
 
 func (a *Agent) testDelays(ctx context.Context, group string) (map[string]int, int) {
-	testClient := &http.Client{Timeout: 8 * time.Second}
+	// sing-box runs group delay tests node by node and can take well over 30s
+	// for large groups; an 8s client timeout always aborted the request first.
+	testClient := &http.Client{Timeout: 120 * time.Second}
 	mc := proxyCoreClient(a)
 	doGroupDelay := func(group string) map[string]int {
 		u := fmt.Sprintf("%s/group/%s/delay?url=%s&timeout=5000",

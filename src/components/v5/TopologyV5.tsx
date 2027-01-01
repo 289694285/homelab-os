@@ -7,6 +7,7 @@ import { useCompactLayout } from "../../hooks/useCompactLayout";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { HomeFloorplan } from "../HomeFloorplan";
 import { UniFiFlowTopology, type TopologyGroupBy } from "../UniFiFlowTopology";
+import { filterTopologyClients, measuredRates, rateLabel } from "../../features/topology/topologyGraph";
 import { CapsuleSeg, UniFiCheckbox } from "./UniFiPrimitives";
 
 export type TopologySubTab = "flow" | "floorplan";
@@ -103,6 +104,13 @@ export function TopologyV5({ snap: snapProp, subTab, onSubTabChange, onSelectCli
       clients: snap.clients.filter((c) => isApInfra(c) || c.uplinkNodeId === selectedApId),
     };
   }, [snap, selectedApId]);
+
+  const legendRates = useMemo(() => {
+    const { rxMbps, txMbps } = measuredRates(
+      filterTopologyClients(scopedSnap.clients, { showOnline, showOffline, onlyActiveRate, uplinkFilter: "all", bandFilter, query }),
+    );
+    return { up: rateLabel(txMbps, false).trim(), down: rateLabel(rxMbps, false).trim() };
+  }, [scopedSnap, showOnline, showOffline, onlyActiveRate, bandFilter, query]);
 
   return (
     <div className={`flex flex-col ${subTab === "flow" && !compact ? "min-h-0 flex-1 overflow-hidden" : ""}`}>
@@ -215,10 +223,12 @@ export function TopologyV5({ snap: snapProp, subTab, onSubTabChange, onSelectCli
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[var(--rate-up)]" />
                 <span>{tr("上行流速粒子")}</span>
+                <span className="u5-mono ml-auto text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">{legendRates.up}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[var(--rate-down)]" />
                 <span>{tr("下行流速粒子")}</span>
+                <span className="u5-mono ml-auto text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">{legendRates.down}</span>
               </div>
             </div>
           </aside>

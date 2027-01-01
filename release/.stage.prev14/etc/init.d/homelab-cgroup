@@ -1,0 +1,20 @@
+#!/bin/sh /etc/rc.common
+# 开启 cgroup v2 控制器，供 homelab-guardian / homelab-agent 的资源限制使用。
+# 注意：本脚本不使用 procd，必须定义 start()；rc.common 只会为 USE_PROCD=1 的脚本调用 start_service()。
+START=90
+STOP=10
+
+start() {
+	[ -f /sys/fs/cgroup/cgroup.subtree_control ] || return 0
+	# 只启用内核实际提供的控制器，避免写入不存在的控制器报错
+	for c in cpu memory pids; do
+		case " $(cat /sys/fs/cgroup/cgroup.controllers 2>/dev/null) " in
+			*" $c "*) echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null ;;
+		esac
+	done
+	return 0
+}
+
+stop() {
+	return 0
+}

@@ -16,6 +16,7 @@ import {
   type LiveTrafficAnalyticsResponse,
 } from "../../engine/liveAdapter";
 import { defaultExpanded, isInternalOrAutoGroup, selectionPath } from "../../engine/monitor";
+import { groupKey } from "../../engine/groupKey";
 import { fmtBytes, fmtCount } from "../../lib/format";
 import { AutopilotCard } from "../../components/AutopilotCard";
 import { CapsuleSeg, MobileGlassHeader, OutlineSeg, SafeModePicker } from "../../components/v5/UniFiPrimitives";
@@ -1075,10 +1076,13 @@ export function ProxyPolicyTab({
     () => new Map(snap.proxyGroups.map((g) => [g.name, g.selected])),
     [snap.proxyGroups],
   );
-  const primaryPolicyGroups = useMemo(
-    () => snap.proxyGroups.filter((g) => !isInternalOrAutoGroup(g)),
-    [snap.proxyGroups],
-  );
+  const primaryPolicyGroups = useMemo(() => {
+    const groups = snap.proxyGroups.filter((g) => !isInternalOrAutoGroup(g));
+    // Catch-all groups (漏网之鱼 / Final / 兜底) belong at the bottom of the list.
+    const isCatchAll = (g: ProxyGroup) => /^(漏网之鱼|final|兜底)$/.test(groupKey(g.name));
+    const tail = groups.filter(isCatchAll);
+    return tail.length ? [...groups.filter((g) => !isCatchAll(g)), ...tail] : groups;
+  }, [snap.proxyGroups]);
   const internalPolicyGroups = useMemo(
     () => snap.proxyGroups.filter(isInternalOrAutoGroup),
     [snap.proxyGroups],
